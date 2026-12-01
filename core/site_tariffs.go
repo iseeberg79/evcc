@@ -36,6 +36,7 @@ type forecast struct {
 	Solar        timeseries     `json:"solar,omitempty"`
 	SolarDetails *solarDetails  `json:"solarDetails,omitempty"`
 	Temperature  forecastSeries `json:"temperature,omitempty"`
+	Snow         forecastSeries `json:"snow,omitempty"`
 }
 
 type solarDetails struct {
@@ -138,6 +139,9 @@ func (site *Site) publishTariffs(greenShareHome float64, greenShareLoadpoints fl
 	if v, err := tariff.Now(site.GetTariff(api.TariffUsageTemperature)); err == nil {
 		site.publish(keys.TariffTemperature, v)
 	}
+	if v, err := tariff.Now(site.GetTariff(api.TariffUsageSnow)); err == nil {
+		site.publish(keys.TariffSnow, v)
+	}
 	if v := site.effectivePrice(greenShareHome); v != nil {
 		site.publish(keys.TariffPriceHome, v)
 	}
@@ -157,6 +161,7 @@ func (site *Site) publishTariffs(greenShareHome float64, greenShareLoadpoints fl
 		Planner:     forecastRates(tariff.Rates(site.GetTariff(api.TariffUsagePlanner))),
 		Grid:        forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageGrid))),
 		Temperature: forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageTemperature))),
+		Snow:        forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageSnow))),
 	}
 
 	// calculate adjusted solar rates

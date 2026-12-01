@@ -1,0 +1,42 @@
+template: demo-snow-forecast
+products:
+  - description:
+      de: Demo Schneeverlust-Vorhersage
+      en: Demo Snow Loss Forecast
+requirements:
+  description:
+    de: Zu Demonstrationszwecken. Liefert einen Schneeverlust, der über einen Tag linear auf 0 sinkt.
+    en: For demonstration purposes. Provides a snow loss that decreases linearly to 0 over one day.
+  evcc: ["skiptest"]
+group: snow
+protocols: []
+params:
+  - name: loss
+    type: float
+    unit: "%"
+    default: 80
+    description:
+      en: Initial loss
+      de: Anfänglicher Verlust
+render: |
+  type: custom
+  tariff: snow
+  forecast:
+    source: js
+    script: |
+      // Hourly snow loss for the next 48 hours, decreasing linearly from the initial loss to 0 within 24 hours
+      var now = new Date();
+      var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0);
+      var loss = parseFloat({{ .loss }}) / 100;
+      var rates = [];
+
+      for (var i = 0; i < 48; i++) {
+        var time = new Date(start.getTime() + i * 3600000);
+        rates.push({
+          start: time.toISOString(),
+          end: new Date(time.getTime() + 3600000).toISOString(),
+          value: Math.round(Math.max(loss * (1 - i / 24), 0) * 1000) / 1000
+        });
+      }
+
+      JSON.stringify(rates);

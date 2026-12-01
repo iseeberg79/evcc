@@ -26,7 +26,7 @@ import formatter from "@/mixins/formatter";
 import chartMixin from "./chartMixin";
 import type { UiForecastSlot } from "@/types/evcc";
 
-export type ValueChartType = "co2" | "temperature";
+export type ValueChartType = "co2" | "temperature" | "snow";
 
 export default defineComponent({
 	name: "ValueChart",
@@ -37,14 +37,14 @@ export default defineComponent({
 	},
 	computed: {
 		color(): string {
-			return (this.type === "co2" ? colors.co2 : colors.temperature) || "";
+			return colors[this.type] || "";
 		},
 		slots(): UiForecastSlot[] {
 			return filterForecastSlots(this.rates, this.startDate, this.endDate);
 		},
 		yMin(): number {
-			// co2 is never negative, temperature may be
-			if (this.type === "co2" || !this.slots.length) return 0;
+			// only temperature may be negative
+			if (this.type !== "temperature" || !this.slots.length) return 0;
 			return Math.min(0, Math.floor(Math.min(...this.slots.map((s) => s.value))));
 		},
 		markPoints(): {
@@ -105,6 +105,8 @@ export default defineComponent({
 				),
 				yAxis: forecastYAxis({
 					min: this.yMin,
+					// snow loss is a share of the yield
+					...(this.type === "snow" ? { max: 100 } : {}),
 					splitNumber: 2,
 					axisLabel: {
 						color: colors.muted,
@@ -131,9 +133,11 @@ export default defineComponent({
 	},
 	methods: {
 		fmtShort(value: number): string {
+			if (this.type === "snow") return this.fmtPercentage(value);
 			return this.type === "co2" ? this.fmtGrams(value) : this.fmtTemperature(value);
 		},
 		fmtLong(value: number): string {
+			if (this.type === "snow") return this.fmtPercentage(value);
 			return this.type === "co2" ? this.fmtCo2Medium(value) : this.fmtTemperature(value);
 		},
 	},

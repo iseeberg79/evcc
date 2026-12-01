@@ -13,6 +13,7 @@ const (
 	TariffTypeCo2
 	TariffTypeSolar
 	TariffTypeTemperature // outdoor temperature forecast in °C
+	TariffTypeSnow        // fraction of pv yield lost to snow cover, 0..1
 )
 
 type TariffUsage int
@@ -25,4 +26,5 @@ const (
 	TariffUsagePlanner
 	TariffUsageSolar
 	TariffUsageTemperature // outdoor temperature forecast
+	TariffUsageSnow        // pv yield loss from snow cover
 )

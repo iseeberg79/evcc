@@ -1,0 +1,132 @@
+template: open-meteo-snow
+link: https://open-meteo.com
+products:
+  - brand: Open-Meteo Snow
+requirements:
+  description:
+    en: Estimates the PV yield loss from snow cover on the modules from [open-meteo.com](https://open-meteo.com) weather data, using the NREL snow coverage model (Marion et al. 2013) extended by an accumulated snowfall trigger for light, prolonged snowfall. Reduces the solar forecast of the optimizer. Do not combine with a forecast that already includes snow losses, e.g. Solcast. No API key required.
+    de: Schätzt den PV-Ertragsverlust durch Schnee auf den Modulen aus Wetterdaten von [open-meteo.com](https://open-meteo.com) mit dem NREL-Schneebedeckungsmodell (Marion et al. 2013), ergänzt um einen Auslöser für leichten, lang anhaltenden Schneefall. Verringert die Solarprognose des Optimierers. Nicht mit einer Prognose kombinieren, die Schneeverluste bereits enthält, z. B. Solcast. Kein API-Schlüssel erforderlich.
+  evcc: ["skiptest"]
+group: snow
+protocols: [http]
+cloud: true
+params:
+  - name: lat
+    required: true
+  - name: lon
+    required: true
+  - name: az
+    description:
+      en: Azimuth
+      de: Azimut
+    help:
+      en: Orientation of PV modules in degree. -180 = north, -90 = east, 0 = south, 90 = west, 180 = north
+      de: Ausrichtung der PV-Module in Grad. -180 = Norden, -90 = Osten, 0 = Süden, 90 = Westen, 180 = Norden
+    type: int
+    example: 0
+    required: true
+  - name: dec
+    description:
+      en: Decline
+      de: Neigung
+    help:
+      en: 0 = horizontal, 90 = vertical
+      de: 0 = horizontal, 90 = vertikal
+    type: int
+    example: 25
+    required: true
+  - name: strings
+    description:
+      en: Cell strings along the slant height
+      de: Zellstränge entlang der Modulhöhe
+    help:
+      en: Parallel cell strings along the slant height of a module row. 1 for modules in portrait orientation, 3 for typical 60-cell modules in landscape orientation. A partially covered string is lost completely.
+      de: Parallele Zellstränge entlang der Modulhöhe einer Reihe. 1 bei hochkant montierten Modulen, 3 bei typischen 60-Zellen-Modulen im Querformat. Ein teilweise bedeckter Strang fällt vollständig aus.
+    type: int
+    default: 1
+    advanced: true
+  - name: sumhours
+    description:
+      en: Snowfall accumulation window
+      de: Zeitfenster Schneefall-Summe
+    help:
+      en: Light but prolonged snowfall can cover the modules although no single hour exceeds 1 cm. The model also assumes full coverage when the snowfall within this window reaches the threshold below. This extension is not part of the published model and not validated against measurements. 0 disables it and gives the published model.
+      de: Leichter, aber lang anhaltender Schneefall kann die Module bedecken, obwohl keine einzelne Stunde 1 cm überschreitet. Das Modell nimmt auch dann vollständige Bedeckung an, wenn der Schneefall in diesem Zeitfenster die untenstehende Schwelle erreicht. Diese Erweiterung ist nicht Teil des veröffentlichten Modells und nicht an Messwerten validiert. 0 schaltet sie ab und ergibt das veröffentlichte Modell.
+    type: int
+    unit: h
+    default: 12
+    advanced: true
+  - name: sumcm
+    description:
+      en: Snowfall accumulation threshold
+      de: Schwelle Schneefall-Summe
+    type: float
+    unit: cm
+    default: 3
+    advanced: true
+  - name: interval
+    default: 1h
+    advanced: true
+  - name: model
+    description:
+      de: Wettermodell
+      en: Weather model
+    help:
+      en: See Weather Models on [Open-Meteo API docs](https://open-meteo.com/en/docs)
+      de: Siehe Weather Models unter [Open-Meteo API docs](https://open-meteo.com/en/docs)
+    type: choice
+    # https://github.com/open-meteo/open-meteo/blob/main/openapi/forecast.yml#L603
+    choice:
+      [
+        "best_match",
+        "chmi_aladin_seamless",
+        "cmc_gem_seamless",
+        "dmi_seamless",
+        "geosphere_seamless",
+        "icon_seamless",
+        "jma_seamless",
+        "kma_seamless",
+        "knmi_seamless",
+        "meteofrance_seamless",
+        "meteoswiss_icon_seamless",
+        "metno_seamless",
+        "ncep_gfs_seamless",
+        "ukmo_seamless",
+      ]
+    default: best_match
+    required: true
+    advanced: true
+render: |
+  type: custom
+  tariff: snow
+  forecast:
+    source: http
+    uri: https://api.open-meteo.com/v1/forecast?latitude={{ .lat }}&longitude={{ .lon }}&azimuth={{ .az }}&tilt={{ .dec }}&hourly=snowfall,temperature_2m,global_tilted_irradiance&past_days=7&forecast_days=5&timezone=UTC{{ if ne .model "best_match" }}&models={{ .model }}{{ end }}
+    jq: |
+      # NREL snow coverage model (Marion et al. 2013), see pvlib.snow.coverage_nrel
+      # Open-Meteo hourly values: snowfall [cm] and irradiance of the preceding hour
+      # The snow depth is not used: it differs between weather models by several cm
+      def tilt: {{ .dec }};
+      def strings: {{ .strings }};
+      def sumHours: {{ .sumhours }}; # window of the accumulated snowfall trigger, 0 = off
+      def sumCm: {{ .sumcm }};
+      def slide: 0.197 * (tilt * 3.141592653589793 / 180 | sin); # share of the slant height sliding off per hour
+      .hourly as $h
+      | [ foreach range(0; ($h.time | length)) as $i (
+            0;
+            ($h.snowfall[$i] // 0) as $snow
+            | ($h.temperature_2m[$i] // 0) as $temp
+            | ($h.global_tilted_irradiance[$i] // 0) as $poa
+            | (if sumHours > 0 and $snow > 0 then ($h.snowfall[([0, $i - sumHours + 1] | max):($i + 1)] | map(. // 0) | add) else 0 end) as $sum
+            | if $snow > 1 or (sumHours > 0 and $snow > 0 and $sum >= sumCm) then 1
+              elif $temp > ($poa / -80) then ([. - slide, 0] | max)
+              else . end;
+            {
+              start: (($h.time[$i] + ":00Z" | fromdateiso8601) - 3600 | todateiso8601),
+              end: ($h.time[$i] + ":00Z"),
+              value: (. * strings | ceil / strings)
+            }
+          )
+        ]
+      | tostring
+  interval: {{ .interval }}

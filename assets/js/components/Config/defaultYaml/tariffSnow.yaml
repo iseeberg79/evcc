@@ -1,0 +1,28 @@
+## Snow loss forecast
+tariff: snow
+forecast: # hourly share of the solar yield lost to snow cover (0 = none, 1 = total loss)
+  source: js
+  script: |
+    var rates = [];
+    var now = new Date();
+    for (var i = 0; i < 48; i++) {
+      var start = new Date(now.getTime() + i * 3600000);
+      rates.push({
+        start: start.toISOString(),
+        end: new Date(start.getTime() + 3600000).toISOString(),
+        value: 0 // 0..1
+      });
+    }
+    JSON.stringify(rates);
+
+## HTTP example (uncomment to use)
+
+#forecast: # hourly share of the solar yield lost to snow cover (0..1)
+#  source: http
+#  uri: https://example.com/api/snow
+#  jq: |
+#    map({
+#      "start": .start,
+#      "end": .end,
+#      "value": .loss
+#    }) | tostring
