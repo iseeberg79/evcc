@@ -2,7 +2,6 @@ package tariff
 
 import (
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/evcc-io/evcc/api"
@@ -14,21 +13,19 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// reference data generated with pvlib.snow.coverage_nrel and dc_loss_nrel
 type snowReference struct {
 	Name     string
 	Tilt     int
 	Strings  int
+	Sumhours int
+	Sumcm    float64
 	Hourly   json.RawMessage
 	Expected []float64
 }
 
 func TestOpenMeteoSnow(t *testing.T) {
-	data, err := os.ReadFile("testdata/open-meteo-snow.json")
-	require.NoError(t, err)
-
 	var refs []snowReference
-	require.NoError(t, json.Unmarshal(data, &refs))
+	require.NoError(t, json.Unmarshal([]byte(snowReferenceJSON), &refs))
 
 	tmpl, err := templates.ByName(templates.Tariff, "open-meteo-snow")
 	require.NoError(t, err)
@@ -37,6 +34,7 @@ func TestOpenMeteoSnow(t *testing.T) {
 		t.Run(ref.Name, func(t *testing.T) {
 			b, _, err := tmpl.RenderResult(templates.Tariff, templates.RenderModeInstance, map[string]any{
 				"lat": 50.0, "lon": 10.0, "az": 0, "dec": ref.Tilt, "strings": ref.Strings,
+				"sumhours": ref.Sumhours, "sumcm": ref.Sumcm,
 			})
 			require.NoError(t, err)
 

@@ -4,8 +4,8 @@ products:
   - brand: Open-Meteo Snow
 requirements:
   description:
-    en: Estimates the PV yield loss from snow cover on the modules from [open-meteo.com](https://open-meteo.com) weather data, using the NREL snow coverage model (Marion et al. 2013). Reduces the solar forecast of the optimizer. Do not combine with a forecast that already includes snow losses, e.g. Solcast. No API key required.
-    de: Schätzt den PV-Ertragsverlust durch Schnee auf den Modulen aus Wetterdaten von [open-meteo.com](https://open-meteo.com) mit dem NREL-Schneebedeckungsmodell (Marion et al. 2013). Verringert die Solarprognose des Optimierers. Nicht mit einer Prognose kombinieren, die Schneeverluste bereits enthält, z. B. Solcast. Kein API-Schlüssel erforderlich.
+    en: Estimates the PV yield loss from snow cover on the modules from [open-meteo.com](https://open-meteo.com) weather data, using the NREL snow coverage model (Marion et al. 2013) extended by an accumulated snowfall trigger for light, prolonged snowfall. Reduces the solar forecast of the optimizer. Do not combine with a forecast that already includes snow losses, e.g. Solcast. No API key required.
+    de: Schätzt den PV-Ertragsverlust durch Schnee auf den Modulen aus Wetterdaten von [open-meteo.com](https://open-meteo.com) mit dem NREL-Schneebedeckungsmodell (Marion et al. 2013), ergänzt um einen Auslöser für leichten, lang anhaltenden Schneefall. Verringert die Solarprognose des Optimierers. Nicht mit einer Prognose kombinieren, die Schneeverluste bereits enthält, z. B. Solcast. Kein API-Schlüssel erforderlich.
   evcc: ["skiptest"]
 group: snow
 protocols: [http]
@@ -45,6 +45,25 @@ params:
     type: int
     default: 1
     advanced: true
+  - name: sumhours
+    description:
+      en: Snowfall accumulation window
+      de: Zeitfenster Schneefall-Summe
+    help:
+      en: Light but prolonged snowfall can cover the modules although no single hour exceeds 1 cm. The model also assumes full coverage when the snowfall within this window reaches the threshold below. This extension is not part of the published model and not validated against measurements. 0 disables it and gives the published model.
+      de: Leichter, aber lang anhaltender Schneefall kann die Module bedecken, obwohl keine einzelne Stunde 1 cm überschreitet. Das Modell nimmt auch dann vollständige Bedeckung an, wenn der Schneefall in diesem Zeitfenster die untenstehende Schwelle erreicht. Diese Erweiterung ist nicht Teil des veröffentlichten Modells und nicht an Messwerten validiert. 0 schaltet sie ab und ergibt das veröffentlichte Modell.
+    type: int
+    unit: h
+    default: 12
+    advanced: true
+  - name: sumcm
+    description:
+      en: Snowfall accumulation threshold
+      de: Schwelle Schneefall-Summe
+    type: float
+    unit: cm
+    default: 3
+    advanced: true
   - name: interval
     default: 1h
     advanced: true
@@ -82,23 +101,24 @@ render: |
   tariff: snow
   forecast:
     source: http
-    uri: https://api.open-meteo.com/v1/forecast?latitude={{ .lat }}&longitude={{ .lon }}&azimuth={{ .az }}&tilt={{ .dec }}&hourly=snowfall,snow_depth,temperature_2m,global_tilted_irradiance&past_days=7&forecast_days=5&timezone=UTC{{ if ne .model "best_match" }}&models={{ .model }}{{ end }}
+    uri: https://api.open-meteo.com/v1/forecast?latitude={{ .lat }}&longitude={{ .lon }}&azimuth={{ .az }}&tilt={{ .dec }}&hourly=snowfall,temperature_2m,global_tilted_irradiance&past_days=7&forecast_days=5&timezone=UTC{{ if ne .model "best_match" }}&models={{ .model }}{{ end }}
     jq: |
       # NREL snow coverage model (Marion et al. 2013), see pvlib.snow.coverage_nrel
-      # Open-Meteo hourly values: snowfall [cm] and irradiance of the preceding hour, snow_depth [m]
+      # Open-Meteo hourly values: snowfall [cm] and irradiance of the preceding hour
+      # The snow depth is not used: it differs between weather models by several cm
       def tilt: {{ .dec }};
       def strings: {{ .strings }};
+      def sumHours: {{ .sumhours }}; # window of the accumulated snowfall trigger, 0 = off
+      def sumCm: {{ .sumcm }};
       def slide: 0.197 * (tilt * 3.141592653589793 / 180 | sin); # share of the slant height sliding off per hour
       .hourly as $h
-      | ($h.snow_depth[0] != null and $h.snow_depth[0] * 100 >= 1) as $snowOnGround
       | [ foreach range(0; ($h.time | length)) as $i (
-            if $snowOnGround then 1 else 0 end;
-            ($h.snow_depth[$i]) as $depth
-            | ($h.snowfall[$i] // 0) as $snow
+            0;
+            ($h.snowfall[$i] // 0) as $snow
             | ($h.temperature_2m[$i] // 0) as $temp
             | ($h.global_tilted_irradiance[$i] // 0) as $poa
-            | if $snow > 1 and ($depth == null or $depth * 100 >= 1) then 1
-              elif $depth != null and $depth * 100 < 1 then 0
+            | (if sumHours > 0 and $snow > 0 then ($h.snowfall[([0, $i - sumHours + 1] | max):($i + 1)] | map(. // 0) | add) else 0 end) as $sum
+            | if $snow > 1 or (sumHours > 0 and $snow > 0 and $sum >= sumCm) then 1
               elif $temp > ($poa / -80) then ([. - slide, 0] | max)
               else . end;
             {
