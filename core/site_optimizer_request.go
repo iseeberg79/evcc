@@ -140,7 +140,7 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 			return req, details, err
 		}
 
-		ft = prorate(scaleAndPrune(solarEnergy, site.effectiveSolarScale(), minLen), firstSlotDuration)
+		ft = prorate(scaleAndPruneFunc(solarEnergy, site.solarSlotScale(), minLen), firstSlotDuration)
 	}
 
 	req = optimizer.OptimizationInput{
@@ -848,10 +848,14 @@ func coarsenHorizon(req *optimizer.OptimizationInput, details *requestDetails, a
 }
 
 func scaleAndPrune(rates api.Rates, scale float64, maxLen int) []float32 {
+	return scaleAndPruneFunc(rates, func(api.Rate) float64 { return scale }, maxLen)
+}
+
+func scaleAndPruneFunc(rates api.Rates, scale func(api.Rate) float64, maxLen int) []float32 {
 	res := make([]float32, 0, maxLen)
 
 	for _, slot := range rates {
-		res = append(res, float32(slot.Value*scale))
+		res = append(res, float32(slot.Value*scale(slot)))
 		if len(res) >= maxLen {
 			break
 		}

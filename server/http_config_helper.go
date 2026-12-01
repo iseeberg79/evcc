@@ -527,6 +527,9 @@ func testInstance(ctx context.Context, instance any) map[string]testResult {
 			case api.TariffTypeTemperature:
 				valueKey = "outdoorTemp"
 				ratesKey = "temperatureRates"
+			case api.TariffTypeFog:
+				valueKey = "fogIndex"
+				ratesKey = "fogRates"
 			default:
 				valueKey = "price"
 			}

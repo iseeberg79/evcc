@@ -13,6 +13,7 @@ const (
 	TariffTypeCo2
 	TariffTypeSolar
 	TariffTypeTemperature // outdoor temperature forecast in °C
+	TariffTypeFog         // fog index of the day, 0..100
 )
 
 type TariffUsage int
@@ -25,4 +26,5 @@ const (
 	TariffUsagePlanner
 	TariffUsageSolar
 	TariffUsageTemperature // outdoor temperature forecast
+	TariffUsageFog         // fog index for the solar forecast scale
 )

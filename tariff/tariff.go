@@ -14,6 +14,9 @@ import (
 	"github.com/evcc-io/evcc/util"
 )
 
+// FogHistoryDays is the number of past days a fog tariff keeps, the fog regime is learned from them
+const FogHistoryDays = 60
+
 type Tariff struct {
 	*embed
 	log    *util.Logger
@@ -125,6 +128,10 @@ func (t *Tariff) run(forecastG func() (string, error), done chan error, interval
 		if t.typ == api.TariffTypeTemperature {
 			// Keep 7 days of historical data (in 15-minute intervals) for temperature correction algorithm
 			periodStart = time.Now().AddDate(0, 0, -7)
+		}
+		if t.typ == api.TariffTypeFog {
+			// the fog regime is learned from the index of the past days
+			periodStart = time.Now().AddDate(0, 0, -FogHistoryDays)
 		}
 		mergeRatesAfter(t.data, data, periodStart)
 
