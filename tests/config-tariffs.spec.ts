@@ -181,6 +181,7 @@ grid:
     const tariffCo2 = page.getByTestId("tariff-co2");
     const tariffSolar = page.getByTestId("tariff-solar");
     const tariffTemperature = page.getByTestId("tariff-temperature");
+    const tariffSnow = page.getByTestId("tariff-snow");
     const tariffPlanner = page.getByTestId("tariff-planner");
     const addTariff = page.getByRole("button", { name: "Add tariff" });
     const addForecast = page.getByRole("button", { name: "Add forecast" });
@@ -193,6 +194,7 @@ grid:
     const addTemperatureForecast = modal.getByRole("button", {
       name: "Add temperature forecast",
     });
+    const addSnowForecast = modal.getByRole("button", { name: "Add snow loss forecast" });
     const addPlannerForecast = modal.getByRole("button", { name: "Add planner forecast" });
     const save = modal.getByRole("button", { name: "Validate & save" });
 
@@ -261,12 +263,22 @@ grid:
     await expect(tariffTemperature).toContainText("Outdoor temperature");
     await expect(tariffTemperature).toContainText(["Forecast", "10.0°C – 20.0°C"].join(""));
 
+    // create snow loss forecast
+    await addForecast.click();
+    await expectModalVisible(modal);
+    await addSnowForecast.click();
+    await modal.getByLabel("Provider").selectOption("Demo Snow Loss Forecast");
+    await save.click();
+    await expectModalHidden(modal);
+    await expect(tariffSnow).toContainText("Snow loss");
+
     // create planner forecast
     await addForecast.click();
     await expectModalVisible(modal);
-    // co2 and temperature already exist, should not be offered
+    // co2, temperature and snow already exist, should not be offered
     await expect(addCo2Forecast).not.toBeVisible();
     await expect(addTemperatureForecast).not.toBeVisible();
+    await expect(addSnowForecast).not.toBeVisible();
     await expect(addSolarForecast).toBeVisible();
     await expect(addPlannerForecast).toBeVisible();
     await addPlannerForecast.click();
@@ -294,12 +306,16 @@ grid:
     await expect(tariffSolar.nth(1)).toContainText("Roof West");
     await expect(tariffTemperature).toBeVisible();
     await expect(tariffTemperature).toContainText("Outdoor temperature");
+    await expect(tariffSnow).toBeVisible();
+    await expect(tariffSnow).toContainText("Snow loss");
     await expect(tariffPlanner).toBeVisible();
     await expect(tariffPlanner).toContainText("Price");
 
     // delete all in reverse order
     await deleteTariff(modal, tariffPlanner);
     await expect(tariffPlanner).toHaveCount(0);
+    await deleteTariff(modal, tariffSnow);
+    await expect(tariffSnow).toHaveCount(0);
     await deleteTariff(modal, tariffTemperature);
     await expect(tariffTemperature).toHaveCount(0);
     await deleteTariff(modal, tariffSolar, 1);

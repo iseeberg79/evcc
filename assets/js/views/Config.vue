@@ -305,6 +305,15 @@
 							@enable="handleDisable('tariff', temperatureTariff.id, false)"
 						/>
 						<TariffCard
+							v-if="snowTariff"
+							:tariff="snowTariff"
+							tariff-type="snow"
+							:has-error="hasDeviceError('tariff', snowTariff.name)"
+							:tags="deviceTags('tariff', snowTariff.name)"
+							@edit="openModal('tariff', { type: 'snow', id: snowTariff.id })"
+							@enable="handleDisable('tariff', snowTariff.id, false)"
+						/>
+						<TariffCard
 							v-if="plannerTariff"
 							:tariff="plannerTariff"
 							tariff-type="planner"
@@ -882,6 +891,7 @@ export default defineComponent({
 				planner: "",
 				solar: [] as string[],
 				temperature: "",
+				snow: "",
 			},
 			site: {
 				grid: "",
@@ -949,6 +959,7 @@ export default defineComponent({
 					this.feedInTariff,
 					this.co2Tariff,
 					this.temperatureTariff,
+					this.snowTariff,
 					this.plannerTariff,
 				].filter(Boolean).length + this.solarTariffs.length;
 			// key = config.<key>.title i18n stem and fatal error class (see errorClass exceptions)
@@ -1175,6 +1186,10 @@ export default defineComponent({
 			const name = this.tariffRefs?.temperature;
 			return name ? this.tariffs.find((t) => t.name === name) : null;
 		},
+		snowTariff() {
+			const name = this.tariffRefs?.snow;
+			return name ? this.tariffs.find((t) => t.name === name) : null;
+		},
 		temperatureTariffConfigured(): boolean {
 			return this.tariffsYamlVisible
 				? store.state?.tariffTemperature !== undefined
@@ -1195,18 +1210,26 @@ export default defineComponent({
 			if (!this.co2Tariff) types.push("co2");
 			types.push("solar"); // Solar can have multiple
 			if (!this.temperatureTariff) types.push("temperature");
+			if (!this.snowTariff) types.push("snow");
 			if (!this.plannerTariff) types.push("planner");
 			return types;
 		},
 		tariffTags(): DeviceTags {
-			const { tariffGrid, tariffFeedIn, tariffCo2, tariffSolar, tariffTemperature } =
-				store.state;
+			const {
+				tariffGrid,
+				tariffFeedIn,
+				tariffCo2,
+				tariffSolar,
+				tariffTemperature,
+				tariffSnow,
+			} = store.state;
 			if (
 				tariffGrid === undefined &&
 				tariffFeedIn === undefined &&
 				tariffCo2 === undefined &&
 				tariffSolar === undefined &&
-				tariffTemperature === undefined
+				tariffTemperature === undefined &&
+				tariffSnow === undefined
 			) {
 				return { configured: { value: false } };
 			}
@@ -1216,6 +1239,7 @@ export default defineComponent({
 				co2: {},
 				solarForecast: {},
 				outdoorTemp: {},
+				snowLoss: {},
 			};
 			if (tariffGrid) {
 				tags.gridPrice = { value: tariffGrid };
@@ -1231,6 +1255,9 @@ export default defineComponent({
 			}
 			if (tariffTemperature !== undefined) {
 				tags.outdoorTemp = { value: tariffTemperature };
+			}
+			if (tariffSnow !== undefined) {
+				tags.snowLoss = { value: tariffSnow };
 			}
 			return tags;
 		},

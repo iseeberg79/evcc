@@ -133,6 +133,7 @@
 import "@h2d2/shopicons/es/regular/sun";
 import "@h2d2/shopicons/es/regular/eco1";
 import "@h2d2/shopicons/es/regular/thermometerhalf";
+import "@h2d2/shopicons/es/regular/cloud";
 import { defineComponent, markRaw } from "vue";
 import Header from "../components/Top/Header.vue";
 import Card from "../components/Helper/Card.vue";
@@ -181,11 +182,14 @@ export default defineComponent({
 				this.forecast.grid ||
 				this.forecast.solar ||
 				this.forecast.co2 ||
-				this.forecast.temperature
+				this.forecast.temperature ||
+				this.forecast.snow
 			);
 		},
 		valueForecastTypes(): ValueChartType[] {
-			return (["co2", "temperature"] as ValueChartType[]).filter((t) => this.forecast[t]);
+			return (["co2", "temperature", "snow"] as ValueChartType[]).filter(
+				(t) => this.forecast[t]
+			);
 		},
 		emptyItems() {
 			return [
@@ -193,6 +197,7 @@ export default defineComponent({
 				{ type: "price", icon: markRaw(DynamicPriceIcon) },
 				{ type: "co2", icon: "shopicon-regular-eco1" },
 				{ type: "temperature", icon: "shopicon-regular-thermometerhalf" },
+				{ type: "snow", icon: "shopicon-regular-cloud" },
 			];
 		},
 		startDate(): Date {
@@ -213,6 +218,7 @@ export default defineComponent({
 				this.forecast.feedin,
 				this.forecast.co2,
 				this.forecast.temperature,
+				this.forecast.snow,
 			].filter((s) => !isStaticTariff(s));
 			for (const s of series.flatMap((s) => s || [])) {
 				const t = new Date(s.end).getTime();
