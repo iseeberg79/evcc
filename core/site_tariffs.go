@@ -240,7 +240,10 @@ func (site *Site) solarDetails(solar api.Rates) solarDetails {
 		Complete: !last.Before(eot.AddDate(0, 0, 1)),
 	}
 
-	if err := site.collectors[metrics.Forecast].SetEnergy(forecastSlotEnergy(solar, time.Now())); err != nil {
+	// the collector stores the forecast as the optimizer sees it, without snow, so the solar scale
+	// and the fog regime only learn what the snow loss does not explain
+	energy := forecastSlotEnergy(solar, time.Now()) * (1 - snowLossAt(tariff.Rates(site.GetTariff(api.TariffUsageSnow)), time.Now()))
+	if err := site.collectors[metrics.Forecast].SetEnergy(energy); err != nil {
 		site.log.ERROR.Printf("solar forecast collector: %v", err)
 	}
 

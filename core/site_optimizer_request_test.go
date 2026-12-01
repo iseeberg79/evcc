@@ -8,6 +8,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestSnowLossAt(t *testing.T) {
+	start := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	loss := api.Rates{
+		{Start: start, End: start.Add(time.Hour), Value: 0.4},
+		{Start: start.Add(time.Hour), End: start.Add(2 * time.Hour), Value: 1.5},
+		{Start: start.Add(2 * time.Hour), End: start.Add(3 * time.Hour), Value: -0.2},
+	}
+
+	assert.Equal(t, 0.4, snowLossAt(loss, start))
+	assert.Equal(t, 1.0, snowLossAt(loss, start.Add(time.Hour)))   // clamped
+	assert.Equal(t, 0.0, snowLossAt(loss, start.Add(2*time.Hour))) // clamped
+	assert.Equal(t, 0.0, snowLossAt(loss, start.Add(3*time.Hour))) // beyond the rates
+	assert.Equal(t, 0.0, snowLossAt(nil, start))                   // no snow tariff
+}
+
 func TestApplySnowLoss(t *testing.T) {
 	start := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	slot := func(i int, v float64) api.Rate {

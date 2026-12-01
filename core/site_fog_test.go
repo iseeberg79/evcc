@@ -189,6 +189,30 @@ func TestSolarSlotScale(t *testing.T) {
 		assert.InDelta(t, 2, scale(slot(day1)), 1e-9)
 	})
 
+	t.Run("snow takes precedence", func(t *testing.T) {
+		snowRates := func(loss float64) api.Rates {
+			return api.Rates{{Start: day1, End: day1.AddDate(0, 0, 1), Value: loss}}
+		}
+
+		for _, tc := range []struct {
+			loss float64
+			want float64
+		}{
+			{0, 1},    // no snow loss, the fog factor applies
+			{0.05, 1}, // below the threshold
+			{0.1, 2},  // snow loss from the threshold: the fog factor is skipped
+			{0.7, 2},
+		} {
+			snow := api.NewMockTariff(ctrl)
+			snow.EXPECT().Rates().Return(snowRates(tc.loss), nil).AnyTimes()
+
+			s := site(true, learned, fog)
+			s.tariffs.Snow = snow
+
+			assert.InDelta(t, tc.want, s.solarSlotScale()(slot(day1)), 1e-9, "snow loss %.2f", tc.loss)
+		}
+	})
+
 	t.Run("no fog tariff", func(t *testing.T) {
 		scale := site(true, learned, nil).solarSlotScale()
 		assert.InDelta(t, 2, scale(slot(day1)), 1e-9)

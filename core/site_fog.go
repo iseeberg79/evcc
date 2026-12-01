@@ -15,6 +15,7 @@ const (
 	fogMaxShare      = 0.35 // maximum share of the history that may be fog days
 	fogMinNormalDays = 10   // days without fog required to compare against
 	fogMinFactor     = 0.2  // lower bound of the factor
+	fogSnowLoss      = 0.1  // snow loss from which the snow tariff takes precedence over the fog factor
 	fogDayFrom       = 9    // local hour the day index starts
 	fogDayTo         = 16   // local hour the day index ends (exclusive)
 )
@@ -167,8 +168,12 @@ func (site *Site) solarSlotScale() func(api.Rate) float64 {
 	}
 
 	index := fogIndexByDay(tariff.Rates(site.GetTariff(api.TariffUsageFog)))
+	snow := tariff.Rates(site.GetTariff(api.TariffUsageSnow))
 
 	return func(r api.Rate) float64 {
+		if snowLossAt(snow, r.Start) >= fogSnowLoss {
+			return scale
+		}
 		if idx, ok := index[r.Start.Local().Format(time.DateOnly)]; ok && idx >= regime.Threshold {
 			return scale * regime.Factor
 		}
