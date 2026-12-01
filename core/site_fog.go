@@ -14,8 +14,6 @@ const (
 	fogMinDays       = 3    // fog days required to learn a factor
 	fogMaxShare      = 0.35 // maximum share of the history that may be fog days
 	fogMinNormalDays = 10   // days without fog required to compare against
-	fogMinHistory    = 20   // days of history required at all
-	fogMinGap        = 0.25 // minimum difference of the median ratios (relative to the normal scale)
 	fogMinFactor     = 0.2  // lower bound of the factor
 	fogDayFrom       = 9    // local hour the day index starts
 	fogDayTo         = 16   // local hour the day index ends (exclusive)
@@ -76,10 +74,6 @@ func learnFogRegime(ratios, index map[string]float64, base float64) fogRegime {
 		}
 	}
 
-	if len(days) < fogMinHistory {
-		return noFog
-	}
-
 	candidates := make([]float64, 0, len(days))
 	for _, d := range days {
 		if c := math.Round(d.index); c >= fogIndexFloor {
@@ -115,10 +109,6 @@ func learnFogRegime(ratios, index map[string]float64, base float64) fogRegime {
 			bestGap = gap
 			best = fogRegime{Threshold: c, Factor: min(max(fogMedian/normalMedian, fogMinFactor), 1)}
 		}
-	}
-
-	if bestGap < fogMinGap {
-		return noFog
 	}
 
 	return best
