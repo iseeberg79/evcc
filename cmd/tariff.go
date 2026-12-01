@@ -50,7 +50,6 @@ func runTariff(cmd *cobra.Command, args []string) {
 		api.TariffUsagePlanner: tariffs.Planner,
 		api.TariffUsageSolar:   tariffs.Solar,
 		api.TariffUsageSnow:    tariffs.Snow,
-		api.TariffUsageFog:     tariffs.Fog,
 	} {
 		key := u.String()
 		if name != "" && key != name {
@@ -78,8 +77,6 @@ func runTariff(cmd *cobra.Command, args []string) {
 			unit = "Yield (W)"
 		case api.TariffTypeSnow:
 			unit = "Snow loss (0-1)"
-		case api.TariffTypeFog:
-			unit = "Fog index (0-100)"
 		default:
 			if c := conf.Tariffs.Currency; c != "" {
 				unit += fmt.Sprintf(" (%s/kWh)", c)

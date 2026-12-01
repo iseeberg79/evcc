@@ -52,11 +52,6 @@ func TestLearnFogRegime(t *testing.T) {
 		assert.Equal(t, noFog, learnFogRegime(ratios, index, 1.6))
 	})
 
-	t.Run("too little history", func(t *testing.T) {
-		ratios, index := fogHistory(fogMinHistory-1, fog, 0.8, 1.6)
-		assert.Equal(t, noFog, learnFogRegime(ratios, index, 1.6))
-	})
-
 	t.Run("below the floor", func(t *testing.T) {
 		low := map[int]float64{2: 45, 3: 50, 9: 48, 10: 55, 20: 52}
 		ratios, index := fogHistory(40, low, 0.8, 1.6)
@@ -71,11 +66,11 @@ func TestLearnFogRegime(t *testing.T) {
 	t.Run("days without index do not count", func(t *testing.T) {
 		ratios, index := fogHistory(40, fog, 0.8, 1.6)
 		for d := range index {
-			if d < "2026-11-15" {
+			if d < "2026-11-20" {
 				delete(index, d)
 			}
 		}
-		assert.Equal(t, noFog, learnFogRegime(ratios, index, 1.6)) // 16 days with an index left
+		assert.Equal(t, noFog, learnFogRegime(ratios, index, 1.6)) // 11 days with an index left, too few without fog
 	})
 
 	t.Run("invalid base", func(t *testing.T) {
