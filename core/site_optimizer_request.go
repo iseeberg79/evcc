@@ -140,6 +140,7 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 			return req, details, err
 		}
 
+		applySnowLoss(solarEnergy, currentRates(site.GetTariff(api.TariffUsageSnow)))
 		ft = prorate(scaleAndPrune(solarEnergy, site.effectiveSolarScale(), minLen), firstSlotDuration)
 	}
 
@@ -845,6 +846,16 @@ func coarsenHorizon(req *optimizer.OptimizationInput, details *requestDetails, a
 		details.DemandDetails[i].Values = sum(details.DemandDetails[i].Values)
 	}
 	details.Timestamps = lo.Map(starts, func(s, _ int) time.Time { return ts[s] })
+}
+
+// applySnowLoss reduces the solar energy in place by the snow loss (0..1) at the slot start.
+// Slots without a loss value are left unchanged.
+func applySnowLoss(solar, loss api.Rates) {
+	for i, r := range solar {
+		if l, err := loss.At(r.Start); err == nil {
+			solar[i].Value *= 1 - min(max(l.Value, 0), 1)
+		}
+	}
 }
 
 func scaleAndPrune(rates api.Rates, scale float64, maxLen int) []float32 {
