@@ -33,6 +33,7 @@ const (
 	TariffPriceLoadpoints = "tariffPriceLoadpoints"
 	TariffSolar           = "tariffSolar"
 	TariffTemperature     = "tariffTemperature"
+	TariffSnow            = "tariffSnow"
 	Vehicles              = "vehicles"
 	Voltage               = "voltage"
 

@@ -71,6 +71,7 @@ import tariffPriceYaml from "./defaultYaml/tariffPrice.yaml?raw";
 import tariffCo2Yaml from "./defaultYaml/tariffCo2.yaml?raw";
 import tariffSolarYaml from "./defaultYaml/tariffSolar.yaml?raw";
 import tariffTemperatureYaml from "./defaultYaml/tariffTemperature.yaml?raw";
+import tariffSnowYaml from "./defaultYaml/tariffSnow.yaml?raw";
 
 const initialValues = {
 	type: ConfigType.Template,
@@ -144,7 +145,7 @@ export default defineComponent({
 	methods: {
 		provideTemplateOptions(products: Product[]): TemplateGroup[] {
 			// Use different custom option text for tariffs vs forecasts
-			const isForecast = ["co2", "planner", "solar", "temperature"].includes(
+			const isForecast = ["co2", "planner", "solar", "temperature", "snow"].includes(
 				this.tariffType || ""
 			);
 			const customLabel = isForecast
@@ -160,6 +161,7 @@ export default defineComponent({
 				"demo-dynamic-grid",
 				"demo-solar-forecast",
 				"demo-temperature-forecast",
+				"demo-snow-forecast",
 				"energy-charts-api",
 			];
 
@@ -182,10 +184,12 @@ export default defineComponent({
 			const co2Products = filterByGroup("co2");
 			const solarProducts = filterByGroup("solar");
 			const temperatureProducts = filterByGroup("temperature");
+			const snowProducts = filterByGroup("snow");
 			const priceGeneric = extractGeneric("price");
 			const co2Generic = extractGeneric("co2");
 			const solarGeneric = extractGeneric("solar");
 			const temperatureGeneric = extractGeneric("temperature");
+			const snowGeneric = extractGeneric("snow");
 
 			// Special handling for planner: show price + co2 services
 			if (this.tariffType === "planner") {
@@ -216,6 +220,7 @@ export default defineComponent({
 				co2: { service: co2Products, generic: co2Generic },
 				solar: { service: solarProducts, generic: solarGeneric },
 				temperature: { service: temperatureProducts, generic: temperatureGeneric },
+				snow: { service: snowProducts, generic: snowGeneric },
 			};
 			const mapped = (this.tariffType && groupMap[this.tariffType]) || {
 				service: [],
@@ -249,6 +254,8 @@ export default defineComponent({
 					values.yaml = tariffSolarYaml;
 				} else if (this.tariffType === "temperature") {
 					values.yaml = tariffTemperatureYaml;
+				} else if (this.tariffType === "snow") {
+					values.yaml = tariffSnowYaml;
 				}
 			}
 		},

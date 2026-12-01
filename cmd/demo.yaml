@@ -311,3 +311,6 @@ tariffs:
   temperature:
     type: template
     template: demo-temperature-forecast
+  snow:
+    type: template
+    template: demo-snow-forecast

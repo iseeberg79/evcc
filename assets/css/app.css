@@ -45,6 +45,7 @@
 	--evcc-price: #ff912fff;
 	--evcc-co2: #00916eff;
 	--evcc-temperature: #1b6fba;
+	--evcc-snow: #6f8fa8;
 	--evcc-background: var(--bs-gray-bright);
 	--evcc-box: var(--bs-white);
 	--evcc-box-border: var(--bs-gray-brighter);
@@ -211,6 +212,10 @@ h5 {
 
 .text-temperature {
 	color: var(--evcc-temperature) !important;
+}
+
+.text-snow {
+	color: var(--evcc-snow) !important;
 }
 
 .text-export {

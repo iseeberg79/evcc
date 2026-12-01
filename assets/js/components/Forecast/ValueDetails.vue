@@ -55,6 +55,7 @@ export default defineComponent({
 	},
 	methods: {
 		fmtValue(value: number): string {
+			if (this.type === "snow") return this.fmtPercentage(value);
 			return this.type === "co2" ? this.fmtCo2Medium(value) : this.fmtTemperature(value);
 		},
 	},
