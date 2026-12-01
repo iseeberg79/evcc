@@ -1330,6 +1330,7 @@ func configureTariffs(conf *globalconfig.Tariffs, names ...string) (*tariff.Tari
 	eg.Go(func() error { return configureSolarTariffs(conf.Solar, refs.Solar, &tariffs.Solar) })
 	eg.Go(func() error { return configureTariff(conf.Temperature, refs.Temperature, &tariffs.Temperature) })
 	eg.Go(func() error { return configureTariff(conf.Snow, refs.Snow, &tariffs.Snow) })
+	eg.Go(func() error { return configureTariff(conf.Fog, refs.Fog, &tariffs.Fog) })
 	if err := eg.Wait(); err != nil {
 		return &tariffs, &ClassError{ClassTariff, err}
 	}

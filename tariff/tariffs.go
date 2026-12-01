@@ -8,8 +8,8 @@ import (
 )
 
 type Tariffs struct {
-	Currency                                             currency.Unit
-	Grid, FeedIn, Co2, Planner, Solar, Temperature, Snow api.Tariff
+	Currency                                                  currency.Unit
+	Grid, FeedIn, Co2, Planner, Solar, Temperature, Snow, Fog api.Tariff
 }
 
 // At returns the rate at the given time
@@ -114,6 +114,9 @@ func (t *Tariffs) Get(u api.TariffUsage) api.Tariff {
 
 	case api.TariffUsageSnow:
 		return t.Snow
+
+	case api.TariffUsageFog:
+		return t.Fog
 
 	default:
 		return nil

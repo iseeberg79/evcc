@@ -1003,3 +1003,6 @@ devicegroups:
   snow:
     de: Schneeverlust-Vorhersage
     en: Snow loss forecast
+  fog:
+    de: Nebelindex
+    en: Fog index

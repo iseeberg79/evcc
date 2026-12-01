@@ -14,6 +14,7 @@ const (
 	TariffTypeSolar
 	TariffTypeTemperature // outdoor temperature forecast in °C
 	TariffTypeSnow        // fraction of pv yield lost to snow cover, 0..1
+	TariffTypeFog         // fog index of the day, 0..100
 )
 
 type TariffUsage int
@@ -27,4 +28,5 @@ const (
 	TariffUsageSolar
 	TariffUsageTemperature // outdoor temperature forecast
 	TariffUsageSnow        // pv yield loss from snow cover
+	TariffUsageFog         // fog index for the solar forecast scale
 )
