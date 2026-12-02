@@ -18,6 +18,9 @@ type Connection struct {
 	physical *meterConnection
 	slaveID  uint8 // duplicated from meters.Connection
 	logical  meters.Logger
+
+	QueueWait time.Duration // time waiting for the shared connection during the last request
+	Upstream  time.Duration // time at the device during the last request
 }
 
 func (c *Connection) Addr() string {
@@ -62,7 +65,12 @@ func reconnectable(err error) bool {
 }
 
 func (c *Connection) exec(fun func() ([]byte, error)) ([]byte, error) {
+	enter := time.Now()
 	return c.WithLogger(c.logical, func() ([]byte, error) {
+		start := time.Now()
+		c.QueueWait = start.Sub(enter)
+		defer func() { c.Upstream = time.Since(start) }()
+
 		time.Sleep(c.physical.getDelay())
 
 		b, err := fun()

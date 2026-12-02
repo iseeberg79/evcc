@@ -3,8 +3,10 @@ package modbus
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math/bits"
 	"net"
+	"time"
 
 	"github.com/andig/mbserver"
 	"github.com/evcc-io/evcc/util"
@@ -32,6 +34,14 @@ func asBytes(u []uint16) []byte {
 		binary.BigEndian.PutUint16(b[2*i:], u)
 	}
 	return b
+}
+
+// trackDuration logs how long a request took, split into queueing behind other requests on the shared upstream connection and time at the device
+func (h *handler) trackDuration(conn *modbus.Connection, desc string) func() {
+	start := time.Now()
+	return func() {
+		h.log.TRACE.Printf("duration %s: total %v wait %v upstream %v", desc, time.Since(start), conn.QueueWait, conn.Upstream)
+	}
 }
 
 func (h *handler) logResult(op string, b []byte, err error) {
@@ -100,74 +110,82 @@ LOOP:
 }
 
 func (h *handler) HandleDiscreteInputs(req *mbserver.DiscreteInputsRequest) ([]bool, error) {
-	h.log.TRACE.Printf("read discrete: id %d addr %d qty %d", req.UnitId, req.Addr, req.Quantity)
-	b, err := h.conn.Clone(req.UnitId).ReadDiscreteInputs(req.Addr, req.Quantity)
+	conn := h.conn.Clone(req.UnitId)
+	defer h.trackDuration(conn, fmt.Sprintf("read discrete: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity))()
+	h.log.TRACE.Printf("read discrete: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity)
+	b, err := conn.ReadDiscreteInputs(req.Addr, req.Quantity)
 	return h.bytesToBoolResult("read discrete", req.Quantity, b, err)
 }
 
 func (h *handler) HandleCoils(req *mbserver.CoilsRequest) ([]bool, error) {
+	conn := h.conn.Clone(req.UnitId)
+	defer h.trackDuration(conn, fmt.Sprintf("coils: client %s id %d addr %d qty %d write %t", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, req.IsWrite))()
 	if req.IsWrite {
 		switch h.readOnly {
 		case ReadOnlyDeny:
-			h.log.TRACE.Printf("deny: write coils: id %d addr %d qty %d val %v", req.UnitId, req.Addr, req.Quantity, req.Args)
+			h.log.TRACE.Printf("deny: write coils: client %s id %d addr %d qty %d val %v", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, req.Args)
 			return nil, mbserver.ErrIllegalFunction
 		case ReadOnlyTrue:
-			h.log.TRACE.Printf("ignore: write coils: id %d addr %d qty %d val %v", req.UnitId, req.Addr, req.Quantity, req.Args)
+			h.log.TRACE.Printf("ignore: write coils: client %s id %d addr %d qty %d val %v", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, req.Args)
 			return req.Args, nil
 		}
 
 		if req.WriteFuncCode == gridx.FuncCodeWriteSingleCoil {
-			h.log.TRACE.Printf("write coil: id %d addr %d val %t", req.UnitId, req.Addr, req.Args[0])
+			h.log.TRACE.Printf("write coil: client %s id %d addr %d val %t", req.ClientAddr, req.UnitId, req.Addr, req.Args[0])
 			var u uint16
 			if req.Args[0] {
 				u = 0xFF00
 			}
 
-			b, err := h.conn.Clone(req.UnitId).WriteSingleCoil(req.Addr, u)
+			b, err := conn.WriteSingleCoil(req.Addr, u)
 			return h.bytesToBoolResult("write coil", req.Quantity, b, err)
 		}
 
-		h.log.TRACE.Printf("write coils: id %d addr %d qty %d val %v", req.UnitId, req.Addr, req.Quantity, req.Args)
+		h.log.TRACE.Printf("write coils: client %s id %d addr %d qty %d val %v", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, req.Args)
 		args := coilsToBytes(req.Args)
-		b, err := h.conn.Clone(req.UnitId).WriteMultipleCoils(req.Addr, req.Quantity, args)
+		b, err := conn.WriteMultipleCoils(req.Addr, req.Quantity, args)
 		return h.bytesToBoolResult("write coils", req.Quantity, b, err)
 	}
 
-	h.log.TRACE.Printf("read coils: id %d addr %d qty %d", req.UnitId, req.Addr, req.Quantity)
-	b, err := h.conn.Clone(req.UnitId).ReadCoils(req.Addr, req.Quantity)
+	h.log.TRACE.Printf("read coils: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity)
+	b, err := conn.ReadCoils(req.Addr, req.Quantity)
 	return h.bytesToBoolResult("read coils", req.Quantity, b, err)
 }
 
 func (h *handler) HandleInputRegisters(req *mbserver.InputRegistersRequest) ([]uint16, error) {
-	h.log.TRACE.Printf("read input: id %d addr %d qty %d", req.UnitId, req.Addr, req.Quantity)
-	b, err := h.conn.Clone(req.UnitId).ReadInputRegisters(req.Addr, req.Quantity)
+	conn := h.conn.Clone(req.UnitId)
+	defer h.trackDuration(conn, fmt.Sprintf("read input: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity))()
+	h.log.TRACE.Printf("read input: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity)
+	b, err := conn.ReadInputRegisters(req.Addr, req.Quantity)
 	return h.exceptionToUint16AndError("read input", b, err)
 }
 
 func (h *handler) HandleHoldingRegisters(req *mbserver.HoldingRegistersRequest) ([]uint16, error) {
+	conn := h.conn.Clone(req.UnitId)
+	defer h.trackDuration(conn, fmt.Sprintf("holding: client %s id %d addr %d qty %d write %t", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, req.IsWrite))()
 	if req.IsWrite {
 		switch h.readOnly {
 		case ReadOnlyDeny:
-			h.log.TRACE.Printf("deny: write holdings: id %d addr %d qty %d val %0x", req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
+			h.log.TRACE.Printf("deny: write holdings: client %s id %d addr %d qty %d val %0x", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
 			return nil, mbserver.ErrIllegalFunction
 		case ReadOnlyTrue:
-			h.log.TRACE.Printf("ignore: write holdings: id %d addr %d qty %d val %0x", req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
+			h.log.TRACE.Printf("ignore: write holdings: client %s id %d addr %d qty %d val %0x", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
 			return req.Args, nil
 		}
 
 		if req.WriteFuncCode == gridx.FuncCodeWriteSingleRegister {
-			h.log.TRACE.Printf("write holding: id %d addr %d val %04x", req.UnitId, req.Addr, req.Args[0])
-			b, err := h.conn.Clone(req.UnitId).WriteSingleRegister(req.Addr, req.Args[0])
+			h.log.TRACE.Printf("write holding: client %s id %d addr %d val %04x", req.ClientAddr, req.UnitId, req.Addr, req.Args[0])
+			b, err := conn.WriteSingleRegister(req.Addr, req.Args[0])
 			return h.exceptionToUint16AndError("write holding", b, err)
 		}
 
-		h.log.TRACE.Printf("write holdings: id %d addr %d qty %d val %0x", req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
-		b, err := h.conn.Clone(req.UnitId).WriteMultipleRegisters(req.Addr, req.Quantity, asBytes(req.Args))
+		h.log.TRACE.Printf("write holdings: client %s id %d addr %d qty %d val %0x", req.ClientAddr, req.UnitId, req.Addr, req.Quantity, asBytes(req.Args))
+		b, err := conn.WriteMultipleRegisters(req.Addr, req.Quantity, asBytes(req.Args))
 		return h.exceptionToUint16AndError("write multiple holding", b, err)
 	}
 
-	h.log.TRACE.Printf("read holdings: id %d addr %d qty %d", req.UnitId, req.Addr, req.Quantity)
-	b, err := h.conn.Clone(req.UnitId).ReadHoldingRegisters(req.Addr, req.Quantity)
+	h.log.TRACE.Printf("read holdings: client %s id %d addr %d qty %d", req.ClientAddr, req.UnitId, req.Addr, req.Quantity)
+	b, err := conn.ReadHoldingRegisters(req.Addr, req.Quantity)
 	return h.exceptionToUint16AndError("read holding", b, err)
 }
 
@@ -177,11 +195,11 @@ var _ mbserver.RawRequestHandler = (*handler)(nil)
 func (h *handler) HandleRaw(req *mbserver.RawRequest) ([]byte, error) {
 	// unknown function codes may write to the device
 	if h.readOnly != ReadOnlyFalse {
-		h.log.TRACE.Printf("deny: raw: id %d func %02x", req.UnitId, req.FunctionCode)
+		h.log.TRACE.Printf("deny: raw: client %s id %d func %02x", req.ClientAddr, req.UnitId, req.FunctionCode)
 		return nil, mbserver.ErrIllegalFunction
 	}
 
-	h.log.TRACE.Printf("raw: id %d func %02x data % x", req.UnitId, req.FunctionCode, req.Payload)
+	h.log.TRACE.Printf("raw: client %s id %d func %02x data % x", req.ClientAddr, req.UnitId, req.FunctionCode, req.Payload)
 	b, err := h.conn.Clone(req.UnitId).SendRaw(req.FunctionCode, req.Payload)
 	h.logResult("raw", b, err)
 
