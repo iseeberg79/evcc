@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"time"
@@ -63,10 +64,12 @@ type flowSlot struct {
 	Ts                                                  int64
 	PV, GridIn, GridOut, BatIn, BatOut, Home, Loadpoint float64
 	Grid, FeedIn, Co2                                   *float64
+	batCost, batPriced                                  float64 // per kWh discharged, see batStock.discharge
 }
 
-// price of energy from a source in this slot: grid at the grid price, own
-// energy at the feed-in price it could have earned. Nothing is priced without a grid price.
+// price of energy from a source in this slot: grid at the grid price, battery
+// at what it cost to charge, own energy at the feed-in price it could have
+// earned. Nothing is priced without a grid price.
 func (s flowSlot) price(from string, energy float64) (cost, priced float64) {
 	if s.Grid == nil {
 		return 0, 0
@@ -74,10 +77,56 @@ func (s flowSlot) price(from string, energy float64) (cost, priced float64) {
 	if from == Grid {
 		return energy * *s.Grid, energy
 	}
+	if from == Battery {
+		return energy * s.batCost, energy * s.batPriced
+	}
 	if s.FeedIn != nil {
 		return energy * *s.FeedIn, energy
 	}
 	return 0, energy
+}
+
+// batStock is the energy in the battery with what it cost, carried from slot to
+// slot. Charging adds energy at the price of its source, discharging takes it
+// out at the average. Counters know no charge level, so energy the battery
+// lost along the way stays in until a discharge takes it out.
+type batStock struct {
+	Energy float64 `json:"e,omitempty"` // kWh
+	Cost   float64 `json:"c,omitempty"`
+	Priced float64 `json:"p,omitempty"` // kWh with a price
+}
+
+func (b *batStock) charge(s flowSlot, from string, energy float64) {
+	c, p := s.price(from, energy)
+	b.Energy += energy
+	b.Cost += c
+	b.Priced += p
+}
+
+// discharge takes the slot's battery output out of the stock and sets its
+// price per kWh. What the stock cannot cover is own energy at the feed-in price.
+func (b *batStock) discharge(s *flowSlot) {
+	x := s.BatOut
+	if x <= 0 {
+		return
+	}
+
+	var take float64
+	if b.Energy > 0 {
+		take = min(1, x/b.Energy)
+	}
+	cost, priced := b.Cost*take, b.Priced*take
+	rest := x - b.Energy*take
+	b.Energy *= 1 - take
+	b.Cost *= 1 - take
+	b.Priced *= 1 - take
+
+	if rest > 0 {
+		c, p := s.price(PV, rest)
+		cost += c
+		priced += p
+	}
+	s.batCost, s.batPriced = cost/x, priced/x
 }
 
 // flowSum accumulates one flow over the period
@@ -164,9 +213,13 @@ type flowAcc struct {
 	CostSlots float64             `json:"costSlots"`
 	Co2       FlowCo2             `json:"co2"` // AvgCo2 holds the sum
 	Co2Slots  float64             `json:"co2Slots"`
+	Battery   batStock            `json:"battery"` // at the end of the period
 }
 
+// merge adds the period o, which follows a
 func (a *flowAcc) merge(o *flowAcc) {
+	a.Battery = o.Battery
+
 	for i := range a.Flows {
 		for j := range a.Flows[i] {
 			a.Flows[i][j].merge(o.Flows[i][j])
@@ -250,7 +303,7 @@ func sinkSlots(from, to time.Time) ([]flowSlot, error) {
 		Joins("LEFT JOIN tariffs t ON t.ts = m.ts").
 		Where(`e."group" IN ?`, []string{PV, Grid, Battery, Home}).
 		Where("m.ts >= ? AND m.ts < ?", from.Unix(), to.Unix()).
-		Group("m.ts")
+		Group("m.ts").Order("m.ts")
 
 	rows, err := tx.Rows()
 	if err != nil {
@@ -271,16 +324,54 @@ func sinkSlots(from, to time.Time) ([]flowSlot, error) {
 	return res, rows.Err()
 }
 
+// stockAt returns the battery stock at ts: the end of the last rolled up day
+// before it, advanced slot by slot. The rolled up days are a prefix of the
+// history, see writeDays.
+func stockAt(ts time.Time) (batStock, error) {
+	var last flowDay
+	if err := db.Instance.Where("day < ?", dayStart(ts).Unix()).Order("day DESC").Limit(1).Find(&last).Error; err != nil {
+		return batStock{}, err
+	}
+
+	var stock batStock
+	var from time.Time
+	if last.Data != "" {
+		var day flowAcc
+		if err := json.Unmarshal([]byte(last.Data), &day); err != nil {
+			return batStock{}, err
+		}
+		stock, from = day.Battery, nextDay(time.Unix(last.Day, 0))
+	}
+
+	if !from.Before(ts) {
+		return stock, nil
+	}
+
+	slots, err := sinkSlots(from, ts)
+	if err != nil {
+		return batStock{}, err
+	}
+	for _, s := range slots {
+		stock.discharge(&s)
+		attribute(s, func(from, to string, energy float64) {
+			if to == Battery {
+				stock.charge(s, from, energy)
+			}
+		})
+	}
+	return stock, nil
+}
+
 // accumulate attributes the energy of [from,to) from sources to sinks per
-// 15min slot.
-func accumulate(from, to time.Time) (*flowAcc, error) {
+// 15min slot, starting with the given battery stock.
+func accumulate(from, to time.Time, stock batStock) (*flowAcc, error) {
 	// consumers and loadpoints are priced individually
 	var ents []entity
 	if err := db.Instance.Select(`id, "group"`).Where(`"group" IN ?`, []string{Consumer, Loadpoint}).Find(&ents).Error; err != nil {
 		return nil, err
 	}
 
-	acc := &flowAcc{Entities: make(map[int]*flowEntity, len(ents))}
+	acc := &flowAcc{Entities: make(map[int]*flowEntity, len(ents)), Battery: stock}
 	for _, e := range ents {
 		acc.Entities[e.Id] = &flowEntity{entity: e}
 	}
@@ -317,11 +408,15 @@ func accumulate(from, to time.Time) (*flowAcc, error) {
 		// counters) stays out of the cost model on both sides.
 		var consumption, gridToConsumption float64
 		var homeSink, lpSink [3]float64 // per flowSources entry
+		acc.Battery.discharge(&s)
 		attribute(s, func(from, to string, energy float64) {
 			i := slices.Index(flowSources, from)
 			f := &acc.Flows[i][slices.Index(flowSinks, to)]
 			if to != Home && to != Loadpoint {
 				f.Energy += energy
+				if to == Battery {
+					acc.Battery.charge(s, from, energy)
+				}
 				return
 			}
 			f.add(s, from, energy)
