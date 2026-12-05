@@ -23,6 +23,7 @@
     "consumed": "Verbraucht",
     "consumption": "Verbrauch",
     "cost": "Kosten",
+    "costBasis": "Einstandspreis",
     "curtailment": "Abregelung",
     "dialog": "Dialog",
     "dimPower": "Leistung bei Dimmung",

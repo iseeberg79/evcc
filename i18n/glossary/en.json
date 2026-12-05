@@ -95,6 +95,10 @@
         "description": "Total amount of money for a session or period. Price is per kWh, cost is the sum.",
         "other": "cost"
     },
+    "costBasis": {
+        "description": "Average price per kWh of the energy stored in the home battery, from how it was charged, losses included. Not what it is worth at the current price.",
+        "other": "cost basis"
+    },
     "curtailment": {
         "description": "Limiting PV production, e.g. the 60% or 70% rule.",
         "other": "curtailment"

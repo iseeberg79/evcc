@@ -1700,6 +1700,8 @@
       "batteryStatus": "Battery status",
       "batteryDischargeHold": "Battery (discharge locked)",
       "batteryGridChargeActive": "Grid charging: active",
+      "batteryCostBasis": "Cost basis",
+      "batteryEmissions": "Emissions",
       "batteryGridChargeLimit": "Grid charging: when",
       "batteryTooltip": "{energy} of {total} ({soc})",
       "forecast": "Forecast",

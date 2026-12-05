@@ -130,7 +130,10 @@
 								@details-clicked="openBatteryView"
 								@toggle="toggleBattery"
 							>
-								<template v-if="batteryGridChargeLimitSet" #subline>
+								<template
+									v-if="batteryGridChargeLimitSet || batteryValueFmt"
+									#subline
+								>
 									<div class="d-none d-md-block">&nbsp;</div>
 								</template>
 								<template v-if="hasMultipleBatteries" #expanded>
@@ -256,8 +259,12 @@
 								@details-clicked="openBatteryView"
 								@toggle="toggleBattery"
 							>
-								<template v-if="batteryGridChargeLimitSet" #subline>
+								<template
+									v-if="batteryGridChargeLimitSet || batteryValueFmt"
+									#subline
+								>
 									<button
+										v-if="batteryGridChargeLimitSet"
 										type="button"
 										class="btn-reset d-flex justify-content-between text-start pe-4"
 										@click.stop="openBatteryView"
@@ -265,7 +272,8 @@
 										<span v-if="batteryGridChargeActive">
 											{{ $t("main.energyflow.batteryGridChargeActive") }}
 											<span class="text-nowrap"
-												>(≤ <u>{{ batteryGridChargeLimitFmt }}</u>)</span
+												>(≤ <u>{{ batteryGridChargeLimitFmt }}</u
+												>)</span
 											>
 										</span>
 										<span v-else>
@@ -275,6 +283,10 @@
 											>
 										</span>
 									</button>
+									<div v-if="batteryValueFmt" class="text-nowrap">
+										{{ batteryValueLabel }}:
+										{{ batteryValueFmt }}
+									</div>
 								</template>
 								<template v-if="hasMultipleBatteries" #expanded>
 									<EnergyflowEntry
@@ -530,6 +542,15 @@ export default defineComponent({
 			return (
 				this.batteryGridChargeLimit !== null && this.batteryGridChargeLimit !== undefined
 			);
+		},
+		batteryValueLabel() {
+			return this.showCo2
+				? this.$t("main.energyflow.batteryEmissions")
+				: this.$t("main.energyflow.batteryCostBasis");
+		},
+		batteryValueFmt() {
+			const value = this.detailsValue(this.battery?.cost, this.battery?.co2);
+			return value === undefined ? undefined : this.detailsFmt(value);
 		},
 		batteryGridChargeLimitFmt() {
 			if (!this.batteryGridChargeLimitSet) {
