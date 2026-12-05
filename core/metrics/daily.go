@@ -48,7 +48,7 @@ type flowDay struct {
 
 // flowVersion is the version of what a day sums up to. Raise it with every
 // change to the attribution, the pricing or the fields of flowAcc.
-const flowVersion = 1
+const flowVersion = 4
 
 func (flowDay) TableName() string {
 	return "meters_flows_daily"
@@ -61,6 +61,9 @@ const (
 
 	// days rolled up per transaction
 	dailyChunk = 31
+
+	// a slot is persisted with the first reading after it, one update interval
+	valueDelay = time.Minute
 )
 
 var log = util.NewLogger("metrics")
@@ -184,15 +187,22 @@ func requestRollup() {
 
 // Rollup rolls up the completed days: at start, when the next day completes
 // and after a change to completed days. It blocks and is the only writer.
+// It also computes the battery value at every slot, off the control loop.
 func Rollup() {
 	for {
 		now := time.Now()
 		err := rollupDays(now)
-
-		// the current day is complete, checked hourly in case the clock was set
-		wait := min(time.Until(nextDay(dailyFinal(now)).Add(dailyDelay)), time.Hour)
 		if err != nil {
 			log.ERROR.Printf("history rollup: %v", err)
+		}
+
+		if err := updateBatteryValue(now); err != nil {
+			log.ERROR.Printf("battery value: %v", err)
+		}
+
+		// the next slot is persisted, or the current day is complete
+		wait := min(time.Until(nextDay(dailyFinal(now)).Add(dailyDelay)), time.Until(now.Truncate(tariff.SlotDuration).Add(tariff.SlotDuration+valueDelay)))
+		if err != nil {
 			wait = tariff.SlotDuration
 		}
 
