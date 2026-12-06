@@ -34,6 +34,7 @@
   "battery": {
     "card": {
       "charging": "charging",
+      "co2": "CO₂",
       "discharging": "discharging",
       "energy": "Energy",
       "gridCharge": "grid charging",
@@ -42,6 +43,7 @@
       "holdDischarge": "discharge locked",
       "ofTotal": "of {total}",
       "power": "Power",
+      "price": "Price",
       "soc": "Charge"
     },
     "combined": "Combined",

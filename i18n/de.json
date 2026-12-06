@@ -34,6 +34,7 @@
   "battery": {
     "card": {
       "charging": "lädt",
+      "co2": "CO₂",
       "discharging": "entlädt",
       "energy": "Energie",
       "gridCharge": "Netzladen",
@@ -42,6 +43,7 @@
       "holdDischarge": "Entladesperre",
       "ofTotal": "von {total}",
       "power": "Leistung",
+      "price": "Preis",
       "soc": "Ladestand"
     },
     "combined": "Gesamt",
