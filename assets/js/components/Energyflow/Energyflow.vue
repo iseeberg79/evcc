@@ -549,7 +549,7 @@ export default defineComponent({
 				: this.$t("main.energyflow.batteryCostBasis");
 		},
 		batteryValueFmt() {
-			const value = this.detailsValue(this.battery?.cost, this.battery?.co2);
+			const value = this.detailsValue(this.battery?.price, this.battery?.co2);
 			return value === undefined ? undefined : this.detailsFmt(value);
 		},
 		batteryGridChargeLimitFmt() {
