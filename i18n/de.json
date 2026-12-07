@@ -1699,8 +1699,6 @@
       "batteryDischarge": "Batterie entladen",
       "batteryDischargeHold": "Batterie (Entladesperre)",
       "batteryGridChargeActive": "Netzladen: aktiv",
-      "batteryCostBasis": "Einstandspreis",
-      "batteryEmissions": "Emissionen",
       "batteryGridChargeLimit": "Netzladen: wenn",
       "batteryStatus": "Batteriestatus",
       "batteryTooltip": "{energy} von {total} ({soc})",
