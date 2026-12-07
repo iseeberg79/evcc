@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/tariff"
+	"github.com/jinzhu/now"
 )
 
 const (
@@ -179,4 +180,39 @@ func (site *Site) solarSlotScale() func(api.Rate) float64 {
 		}
 		return scale
 	}
+}
+
+// logFogShadow logs the solar forecast of the current day once per local day, so the fog
+// regime can be judged against the produced yield without the forecast history.
+// solar holds the energy per slot in Wh, scale the scale applied per slot.
+func (site *Site) logFogShadow(solar api.Rates, scale func(api.Rate) float64) {
+	if site.GetTariff(api.TariffUsageFog) == nil || len(solar) == 0 {
+		return
+	}
+
+	from := solar[0].Start.Local()
+	day := from.Format(time.DateOnly)
+	if day == site.fogShadowDay {
+		return
+	}
+	site.fogShadowDay = day
+
+	eod := now.With(from).EndOfDay()
+	var raw, applied float64
+	for _, r := range solar {
+		if r.Start.After(eod) {
+			break
+		}
+		raw += r.Value
+		applied += r.Value * scale(r)
+	}
+
+	index := math.NaN()
+	if v, ok := fogIndexByDay(tariff.Rates(site.GetTariff(api.TariffUsageFog)))[day]; ok {
+		index = v
+	}
+
+	regime := site.fogRegime()
+	site.log.INFO.Printf("solar fog shadow %s from %s: index %.0f, regime >= %.0f x%.2f, forecast %.2f kWh, scaled %.2f kWh, applied %.2f kWh",
+		day, from.Format("15:04"), index, regime.Threshold, regime.Factor, raw/1e3, raw*site.effectiveSolarScale()/1e3, applied/1e3)
 }

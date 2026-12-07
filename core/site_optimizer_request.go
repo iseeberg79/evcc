@@ -141,7 +141,9 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 		}
 
 		applySnowLoss(solarEnergy, currentRates(site.GetTariff(api.TariffUsageSnow)))
-		ft = prorate(scaleAndPruneFunc(solarEnergy, site.solarSlotScale(), minLen), firstSlotDuration)
+		scale := site.solarSlotScale()
+		site.logFogShadow(solarEnergy, scale)
+		ft = prorate(scaleAndPruneFunc(solarEnergy, scale, minLen), firstSlotDuration)
 	}
 
 	// attenuate_* withholds charge for a later peak, which only pays on a day with enough PV:
