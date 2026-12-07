@@ -127,6 +127,7 @@ type Site struct {
 
 	solarScaleCached func() (float64, error)   // util.Cached wrapper around querySolarScale
 	fogRegimeCached  func() (fogRegime, error) // util.Cached wrapper around queryFogRegime
+	fogShadowDay     string                    // local day of the last logFogShadow line
 }
 
 // siteState is the site's cached measurement state, updated once per meter cycle

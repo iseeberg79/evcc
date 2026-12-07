@@ -140,7 +140,9 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 			return req, details, err
 		}
 
-		ft = prorate(scaleAndPruneFunc(solarEnergy, site.solarSlotScale(), minLen), firstSlotDuration)
+		scale := site.solarSlotScale()
+		site.logFogShadow(solarEnergy, scale)
+		ft = prorate(scaleAndPruneFunc(solarEnergy, scale, minLen), firstSlotDuration)
 	}
 
 	req = optimizer.OptimizationInput{
