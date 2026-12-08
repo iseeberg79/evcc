@@ -2706,8 +2706,13 @@ NO_DIM:
 	// the optimizer schedules the plan itself, the planner only backstops it.
 	// A stalled optimizer has no suggestion and releases the planner again.
 	suggestion := lp.activeSuggestion()
+	lateChargingHold := lp.lateChargingHold()
+	var planGap bool
 	if suggestion != nil {
-		plannerActive = lp.planDeadlineCritical() || lp.optimizerPlanGap()
+		gap := !lateChargingHold && lp.optimizerPlanGap()
+		// in smart mode the optimizer sets the power, a gap is bridged at the plan's instead of full power
+		planGap = gap && mode == api.ModeSmart
+		plannerActive = lp.planDeadlineCritical() || gap && !planGap
 	}
 
 	// a plan goal above the session limits is the optimizer's to reach, like the planner's slot is below
@@ -2751,6 +2756,11 @@ NO_DIM:
 		err = lp.fastCharging()
 		lp.elapsePVTimer() // let PV mode disable immediately afterwards
 
+	// continuing at the next slot's power avoids switching phases for the gap only
+	case planGap:
+		err = lp.optimizerSetpoint(lp.optimizerPlanPower(), 0)
+		lp.elapsePVTimer() // let PV mode disable immediately afterwards
+
 	case lp.LimitEnergyReached() && !optimizerPlan:
 		lp.log.DEBUG.Printf("limitEnergy reached: %.0fkWh > %0.1fkWh", lp.GetChargedEnergy()/1e3, lp.limitEnergy)
 		err = lp.disableUnlessClimater()
@@ -2764,6 +2774,13 @@ NO_DIM:
 		err = lp.fastCharging()
 
 	case mode == api.ModeSmart:
+		// surplus and cheap slots must not use up what late charging is to charge right before the plan time
+		if lateChargingHold {
+			lp.log.DEBUG.Println("late charging: holding back until the plan requires it")
+			err = lp.disableUnlessClimater()
+			break
+		}
+
 		// optimizer decides start/stop and level, replacing the price limits
 		if suggestion != nil {
 			if handled, e := lp.optimizerCharging(suggestion, sitePower); handled {

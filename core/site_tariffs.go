@@ -27,24 +27,12 @@ func (s forecastSeries) MarshalBytes() ([]byte, error) {
 	return json.Marshal(s)
 }
 
-// forecast is published as one shard per field. The series stay unchanged between
-// updates, the solar details change every cycle and are kept small.
-type forecast struct {
-	Co2          forecastSeries `json:"co2,omitempty"`
-	FeedIn       forecastSeries `json:"feedin,omitempty"`
-	Grid         forecastSeries `json:"grid,omitempty"`
-	Planner      forecastSeries `json:"planner,omitempty"`
-	Solar        timeseries     `json:"solar,omitempty"`
-	SolarDetails *solarDetails  `json:"solarDetails,omitempty"`
-	Temperature  forecastSeries `json:"temperature,omitempty"`
-	Snow         forecastSeries `json:"snow,omitempty"`
-}
-
 type solarDetails struct {
-	Scale            float64      `json:"scale"`            // trailing percentile solar scale factor, 1 if unscaled
-	Today            dailyDetails `json:"today"`            // remaining today
-	Tomorrow         dailyDetails `json:"tomorrow"`         // tomorrow
-	DayAfterTomorrow dailyDetails `json:"dayAfterTomorrow"` // day after tomorrow
+	Scale            float64      `json:"scale"`                // trailing percentile solar scale factor, 1 if unscaled
+	Today            dailyDetails `json:"today"`                // tomorrow
+	Tomorrow         dailyDetails `json:"tomorrow"`             // tomorrow
+	DayAfterTomorrow dailyDetails `json:"dayAfterTomorrow"`     // day after tomorrow
+	Timeseries       timeseries   `json:"timeseries,omitempty"` // timeseries of forecasted energy
 }
 
 var _ api.BytesMarshaler = (*solarDetails)(nil)
@@ -188,7 +176,15 @@ func (site *Site) publishTariffs(pvShareHome, batteryShareHome, greenShareLoadpo
 		site.publish(keys.TariffCo2Loadpoints, v)
 	}
 
-	fc := forecast{
+	fc := struct {
+		Co2         forecastSeries `json:"co2,omitempty"`
+		FeedIn      forecastSeries `json:"feedin,omitempty"`
+		Grid        forecastSeries `json:"grid,omitempty"`
+		Planner     forecastSeries `json:"planner,omitempty"`
+		Solar       *solarDetails  `json:"solar,omitempty"`
+		Temperature forecastSeries `json:"temperature,omitempty"`
+		Snow        forecastSeries `json:"snow,omitempty"`
+	}{
 		Co2:         forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageCo2))),
 		FeedIn:      forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageFeedIn))),
 		Planner:     forecastRates(tariff.Rates(site.GetTariff(api.TariffUsagePlanner))),
@@ -199,8 +195,7 @@ func (site *Site) publishTariffs(pvShareHome, batteryShareHome, greenShareLoadpo
 
 	// calculate adjusted solar rates
 	if solar := tariff.Rates(site.GetTariff(api.TariffUsageSolar)); len(solar) > 0 {
-		fc.Solar = solarTimeseries(solar)
-		fc.SolarDetails = new(site.solarDetails(solar))
+		fc.Solar = new(site.solarDetails(solar))
 	}
 
 	site.publish(keys.Forecast, util.NewSharder(keys.Forecast, fc))
@@ -247,7 +242,9 @@ func forecastSlotEnergy(solar api.Rates, now time.Time) float64 {
 }
 
 func (site *Site) solarDetails(solar api.Rates) solarDetails {
-	var res solarDetails
+	res := solarDetails{
+		Timeseries: solarTimeseries(solar),
+	}
 
 	last := solar[len(solar)-1].Start
 
