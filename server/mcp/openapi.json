@@ -3414,6 +3414,10 @@
           "pricedEnergy": {
             "type": "number",
             "description": "kWh where a price exists"
+          },
+          "pvEnergy": {
+            "type": "number",
+            "description": "kWh produced by the solar system, directly or stored in the battery, for home and loadpoint"
           }
         }
       },
@@ -4778,6 +4782,10 @@
           },
           "co2": {
             "description": "Average CO₂ emissions of the stored energy in g/kWh. Derived from how the battery was charged.",
+            "type": "number"
+          },
+          "pvShare": {
+            "description": "Share of solar energy in the stored energy, between 0 and 1. Derived from how the battery was charged.",
             "type": "number"
           }
         },
