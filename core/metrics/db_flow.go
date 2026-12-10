@@ -115,14 +115,50 @@ type batStock struct {
 
 // batteryEfficiency is the share of the charged energy a discharge gets back.
 // Charged energy keeps its full cost and CO2, so a kWh out is dearer than a kWh in.
+// A battery the counters measure below it would let the stock grow without bound.
 var batteryEfficiency = 0.9
 
-func (b *batStock) charge(s flowSlot, from string, energy float64) {
+const (
+	minBatteryEfficiency = 0.7
+	efficiencyDays       = 60
+	efficiencyMinCharge  = 100.0 // kWh
+)
+
+// efficiency caches the battery efficiency per local day
+type efficiency map[int64]float64
+
+// at returns the efficiency of the day of ts: discharge over charge of the
+// days before as the battery counters measured it, at most batteryEfficiency
+func (e efficiency) at(ts int64) (float64, error) {
+	day := dayStart(time.Unix(ts, 0))
+	if eta, ok := e[day.Unix()]; ok {
+		return eta, nil
+	}
+
+	var sum struct{ Charged, Discharged float64 }
+	if err := db.Instance.Table("meters m").
+		Select("COALESCE(SUM(m.energy), 0) AS charged, COALESCE(SUM(m.return_energy), 0) AS discharged").
+		Joins("JOIN entities e ON m.meter = e.id").
+		Where(`e."group" = ?`, Battery).
+		Where("m.ts >= ? AND m.ts < ?", day.AddDate(0, 0, -efficiencyDays).Unix(), day.Unix()).
+		Scan(&sum).Error; err != nil {
+		return 0, err
+	}
+
+	eta := batteryEfficiency
+	if sum.Charged >= efficiencyMinCharge {
+		eta = min(batteryEfficiency, max(minBatteryEfficiency, sum.Discharged/sum.Charged))
+	}
+	e[day.Unix()] = eta
+	return eta, nil
+}
+
+func (b *batStock) charge(s flowSlot, from string, energy, eta float64) {
 	c, p := s.price(from, energy)
-	stored := energy * batteryEfficiency
+	stored := energy * eta
 	b.Energy += stored
 	b.Cost += c
-	b.Priced += p * batteryEfficiency
+	b.Priced += p * eta
 
 	switch {
 	case from == Grid && s.Co2 != nil:
@@ -404,11 +440,16 @@ func stockAt(ts time.Time) (batStock, error) {
 	if err != nil {
 		return batStock{}, err
 	}
+	eff := make(efficiency)
 	for _, s := range slots {
+		eta, err := eff.at(s.Ts)
+		if err != nil {
+			return batStock{}, err
+		}
 		stock.discharge(&s)
 		attribute(s, func(from, to string, energy float64) {
 			if to == Battery {
-				stock.charge(s, from, energy)
+				stock.charge(s, from, energy, eta)
 			}
 		})
 	}
@@ -482,7 +523,13 @@ func accumulate(from, to time.Time, stock batStock) (*flowAcc, error) {
 		return nil, err
 	}
 
+	eff := make(efficiency)
 	for _, s := range slots {
+		eta, err := eff.at(s.Ts)
+		if err != nil {
+			return nil, err
+		}
+
 		// the slot's loadpoints add up to their sink
 		slotEntities := perSlot[s.Ts]
 		for _, se := range slotEntities {
@@ -503,7 +550,7 @@ func accumulate(from, to time.Time, stock batStock) (*flowAcc, error) {
 			if to != Home && to != Loadpoint {
 				f.Energy += energy
 				if to == Battery {
-					acc.Battery.charge(s, from, energy)
+					acc.Battery.charge(s, from, energy, eta)
 				}
 				return
 			}
