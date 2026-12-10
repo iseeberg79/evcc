@@ -159,9 +159,6 @@ func (site *Site) publishTariffs(pvShareHome, batteryShareHome, greenShareLoadpo
 	if v, err := tariff.Now(site.GetTariff(api.TariffUsageTemperature)); err == nil {
 		site.publish(keys.TariffTemperature, v)
 	}
-	if v, err := tariff.Now(site.GetTariff(api.TariffUsageSnow)); err == nil {
-		site.publish(keys.TariffSnow, v)
-	}
 	battery := site.state().battery
 	if v := site.effectivePrice(pvShareHome, batteryShareHome, battery.Price); v != nil {
 		site.publish(keys.TariffPriceHome, v)
@@ -183,14 +180,12 @@ func (site *Site) publishTariffs(pvShareHome, batteryShareHome, greenShareLoadpo
 		Planner     forecastSeries `json:"planner,omitempty"`
 		Solar       *solarDetails  `json:"solar,omitempty"`
 		Temperature forecastSeries `json:"temperature,omitempty"`
-		Snow        forecastSeries `json:"snow,omitempty"`
 	}{
 		Co2:         forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageCo2))),
 		FeedIn:      forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageFeedIn))),
 		Planner:     forecastRates(tariff.Rates(site.GetTariff(api.TariffUsagePlanner))),
 		Grid:        forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageGrid))),
 		Temperature: forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageTemperature))),
-		Snow:        forecastRates(tariff.Rates(site.GetTariff(api.TariffUsageSnow))),
 	}
 
 	// calculate adjusted solar rates
@@ -269,10 +264,7 @@ func (site *Site) solarDetails(solar api.Rates) solarDetails {
 		Complete: !last.Before(eot.AddDate(0, 0, 1)),
 	}
 
-	// the collector stores the forecast as the optimizer sees it, without snow, so the solar scale
-	// and the fog regime only learn what the snow loss does not explain
-	energy := forecastSlotEnergy(solar, time.Now()) * (1 - snowLossAt(tariff.Rates(site.GetTariff(api.TariffUsageSnow)), time.Now()))
-	if err := site.collectors[metrics.Forecast].SetEnergy(energy); err != nil {
+	if err := site.collectors[metrics.Forecast].SetEnergy(forecastSlotEnergy(solar, time.Now())); err != nil {
 		site.log.ERROR.Printf("solar forecast collector: %v", err)
 	}
 
@@ -325,35 +317,14 @@ func (site *Site) solarScale() float64 {
 // querySolarScale does the actual metrics query and percentile calculation
 // for solarScale, given the current beginning-of-day boundary.
 func (site *Site) querySolarScale(bod time.Time) (float64, error) {
-	dailyRatios, err := solarDailyRatios(bod, solarScaleWindow)
+	from := bod.AddDate(0, 0, -solarScaleWindow)
+	series, err := metrics.QueryEnergy(from, time.Now(), "day", true)
 	if err != nil {
 		return 0, err
 	}
 
-	ratios := make([]float64, 0, len(dailyRatios))
-	for _, r := range dailyRatios {
-		ratios = append(ratios, r)
-	}
-
-	scale, ok := percentileOf(ratios, solarScalePercentile, solarScaleMinSamples)
-	if !ok {
-		return 1, nil
-	}
-	site.log.DEBUG.Printf("solar scale P%.0f over %d days = %.3f", solarScalePercentile*100, len(ratios), scale)
-	return scale, nil
-}
-
-// solarDailyRatios returns the produced/forecasted solar ratio per completed day of the
-// trailing window, keyed by local date. The current (partial) day is excluded.
-func solarDailyRatios(bod time.Time, window int) (map[string]float64, error) {
-	from := bod.AddDate(0, 0, -window)
-	series, err := metrics.QueryEnergy(from, time.Now(), "day", true)
-	if err != nil {
-		return nil, err
-	}
-
-	pv := make(map[string]float64, window)
-	fcst := make(map[string]float64, window)
+	pv := make(map[string]float64, solarScaleWindow)
+	fcst := make(map[string]float64, solarScaleWindow)
 	for _, s := range series {
 		var m map[string]float64
 		switch s.Group {
@@ -370,18 +341,23 @@ func solarDailyRatios(bod time.Time, window int) (map[string]float64, error) {
 	}
 
 	today := bod.Format("2006-01-02")
-	ratios := make(map[string]float64, len(fcst))
+	ratios := make([]float64, 0, len(fcst))
 	for day, f := range fcst {
 		// skip today (partial) and dark days where the ratio is noise. The threshold
 		// applies to production as well: a near-zero yield against a healthy forecast
 		// is a fault (snow, soiling, inverter or metering outage), not a bias that
 		// should be projected onto the next solarScaleWindow days.
 		if p := pv[day]; day != today && f > solarScaleMinEnergy && p > solarScaleMinEnergy {
-			ratios[day] = p / f
+			ratios = append(ratios, p/f)
 		}
 	}
 
-	return ratios, nil
+	scale, ok := percentileOf(ratios, solarScalePercentile, solarScaleMinSamples)
+	if !ok {
+		return 1, nil
+	}
+	site.log.DEBUG.Printf("solar scale P%.0f over %d days = %.3f", solarScalePercentile*100, len(ratios), scale)
+	return scale, nil
 }
 
 // percentileOf returns the p-th percentile (0..1) of values by nearest-rank on the

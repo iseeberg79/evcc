@@ -126,10 +126,8 @@ type Site struct {
 
 	optimizer optimizerState // optimizer runs, cached results and suggestions
 
-	solarScaleCached      func() (float64, error)   // util.Cached wrapper around querySolarScale
-	fogRegimeCached       func() (fogRegime, error) // util.Cached wrapper around queryFogRegime
-	holdChargeYieldCached func() (bool, error)      // util.Cached wrapper around queryHoldChargeYieldSufficient
-	fogShadowDay          string                    // local day of the last logFogShadow line
+	solarScaleCached      func() (float64, error) // util.Cached wrapper around querySolarScale
+	holdChargeYieldCached func() (bool, error)    // util.Cached wrapper around queryHoldChargeYieldSufficient
 }
 
 // siteState is the site's cached measurement state, updated once per meter cycle
@@ -422,14 +420,6 @@ func NewSite() *Site {
 	site.holdChargeYieldCached = util.Cached(func() (bool, error) {
 		return site.queryHoldChargeYieldSufficient(now.BeginningOfDay())
 	}, tariff.SlotDuration)
-
-	site.fogRegimeCached = util.Cached(func() (fogRegime, error) {
-		regime, err := site.queryFogRegime(now.BeginningOfDay())
-		if err != nil {
-			site.log.ERROR.Printf("solar fog regime: %v, falling back to the unadjusted scale", err)
-		}
-		return regime, err
-	}, 24*time.Hour)
 
 	return site
 }

@@ -1000,9 +1000,3 @@ devicegroups:
   temperature:
     de: Temperaturvorhersage
     en: Temperature forecast
-  snow:
-    de: Schneeverlust-Vorhersage
-    en: Snow loss forecast
-  fog:
-    de: Nebelindex
-    en: Fog index

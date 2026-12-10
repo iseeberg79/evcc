@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-const _TariffUsageName = "co2feedingridplannersolartemperaturesnowfog"
+const _TariffUsageName = "co2feedingridplannersolartemperature"
 
-var _TariffUsageIndex = [...]uint8{0, 3, 9, 13, 20, 25, 36, 40, 43}
+var _TariffUsageIndex = [...]uint8{0, 3, 9, 13, 20, 25, 36}
 
-const _TariffUsageLowerName = "co2feedingridplannersolartemperaturesnowfog"
+const _TariffUsageLowerName = "co2feedingridplannersolartemperature"
 
 func (i TariffUsage) String() string {
 	i -= 1
@@ -31,11 +31,9 @@ func _TariffUsageNoOp() {
 	_ = x[TariffUsagePlanner-(4)]
 	_ = x[TariffUsageSolar-(5)]
 	_ = x[TariffUsageTemperature-(6)]
-	_ = x[TariffUsageSnow-(7)]
-	_ = x[TariffUsageFog-(8)]
 }
 
-var _TariffUsageValues = []TariffUsage{TariffUsageCo2, TariffUsageFeedIn, TariffUsageGrid, TariffUsagePlanner, TariffUsageSolar, TariffUsageTemperature, TariffUsageSnow, TariffUsageFog}
+var _TariffUsageValues = []TariffUsage{TariffUsageCo2, TariffUsageFeedIn, TariffUsageGrid, TariffUsagePlanner, TariffUsageSolar, TariffUsageTemperature}
 
 var _TariffUsageNameToValueMap = map[string]TariffUsage{
 	_TariffUsageName[0:3]:   TariffUsageCo2,
@@ -44,8 +42,6 @@ var _TariffUsageNameToValueMap = map[string]TariffUsage{
 	_TariffUsageName[13:20]: TariffUsagePlanner,
 	_TariffUsageName[20:25]: TariffUsageSolar,
 	_TariffUsageName[25:36]: TariffUsageTemperature,
-	_TariffUsageName[36:40]: TariffUsageSnow,
-	_TariffUsageName[40:43]: TariffUsageFog,
 }
 
 var _TariffUsageLowerNameToValueMap = map[string]TariffUsage{
@@ -55,8 +51,6 @@ var _TariffUsageLowerNameToValueMap = map[string]TariffUsage{
 	_TariffUsageLowerName[13:20]: TariffUsagePlanner,
 	_TariffUsageLowerName[20:25]: TariffUsageSolar,
 	_TariffUsageLowerName[25:36]: TariffUsageTemperature,
-	_TariffUsageLowerName[36:40]: TariffUsageSnow,
-	_TariffUsageLowerName[40:43]: TariffUsageFog,
 }
 
 var _TariffUsageNames = []string{
@@ -66,8 +60,6 @@ var _TariffUsageNames = []string{
 	_TariffUsageName[13:20],
 	_TariffUsageName[20:25],
 	_TariffUsageName[25:36],
-	_TariffUsageName[36:40],
-	_TariffUsageName[40:43],
 }
 
 // TariffUsageString retrieves an enum value from the enum constants string name.

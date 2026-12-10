@@ -26,7 +26,6 @@ import "@h2d2/shopicons/es/regular/eco1";
 import "@h2d2/shopicons/es/regular/clock";
 import "@h2d2/shopicons/es/regular/sun";
 import "@h2d2/shopicons/es/regular/thermometerhalf";
-import "@h2d2/shopicons/es/regular/cloud";
 import { type PropType } from "vue";
 import type { TariffType, CURRENCY } from "@/types/evcc";
 import DeviceCard from "./DeviceCard.vue";
@@ -75,7 +74,6 @@ export default {
 				planner: "shopicon-regular-clock",
 				solar: "shopicon-regular-sun",
 				temperature: "shopicon-regular-thermometerhalf",
-				snow: "shopicon-regular-cloud",
 			};
 			return iconMap[this.tariffType];
 		},

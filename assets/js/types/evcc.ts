@@ -286,8 +286,6 @@ export interface State {
   tariffCo2Loadpoints?: number;
   /** Current outside temperature in °C. */
   tariffTemperature?: number;
-  /** Current share of the solar yield lost to snow cover, 0 to 1. */
-  tariffSnow?: number;
   /** MQTT integration configuration. */
   mqtt?: MqttConfig;
   /** InfluxDB integration configuration. */
@@ -1507,8 +1505,6 @@ export interface Forecast {
   feedin?: ForecastSlot[];
   /** Temperature forecast in °C per time slot. */
   temperature?: ForecastSlot[];
-  /** Share of the solar yield lost to snow cover, 0 to 1, per time slot. */
-  snow?: ForecastSlot[];
 }
 
 // Ui* variants of the forecast wire types, expanded to objects with unix
@@ -1537,7 +1533,6 @@ export interface UiForecast {
   planner?: UiForecastSlot[];
   feedin?: UiForecastSlot[];
   temperature?: UiForecastSlot[];
-  snow?: UiForecastSlot[];
 }
 
 export interface ServiceOption {
@@ -1579,7 +1574,7 @@ export type MeterType =
   | "consumer"
   | "circuit";
 export type MeterTemplateUsage = "grid" | "pv" | "battery" | "charge" | "aux";
-export type TariffType = "grid" | "feedIn" | "co2" | "planner" | "solar" | "temperature" | "snow";
+export type TariffType = "grid" | "feedIn" | "co2" | "planner" | "solar" | "temperature";
 
 // see https://stackoverflow.com/a/54178819
 type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;

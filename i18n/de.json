@@ -309,7 +309,6 @@
       "remoteEnabled": "Aktiviert",
       "returnEnergy": "Energie (rückwärts)",
       "singlePhase": "Einphasig",
-      "snowLoss": "Schneeverlust",
       "soc": "Ladestand",
       "solarForecast": "PV-Vorhersage",
       "switchDevice": "Stromregelung",
@@ -1163,7 +1162,6 @@
         "feedIn": "Einspeisevergütung hinzufügen",
         "grid": "Netzbezugstarif hinzufügen",
         "planner": "Planer-Vorhersage hinzufügen",
-        "snow": "Schneeverlust-Vorhersage hinzufügen",
         "solar": "PV-Vorhersage hinzufügen",
         "temperature": "Temperatur-Vorhersage hinzufügen"
       },
@@ -1173,11 +1171,6 @@
         "titleEdit": "Planer-Vorhersage bearbeiten"
       },
       "services": "Dienste",
-      "snow": {
-        "description": "Erwarteter Anteil des PV-Ertrags, der durch Schnee auf den Modulen verloren geht. Verringert die PV-Vorhersage für die Optimierung.",
-        "titleAdd": "Schneeverlust-Vorhersage hinzufügen",
-        "titleEdit": "Schneeverlust-Vorhersage bearbeiten"
-      },
       "solar": {
         "description": "Erzeugungsvorhersage für deine PV-Anlage. Wird in der Oberfläche angezeigt und zukünftig für Optimierungsalgorithmen verwendet.",
         "titleAdd": "PV-Vorhersage hinzufügen",
@@ -1198,7 +1191,6 @@
         "feedIn": "Einspeisetarif",
         "grid": "Netzbezugspreis",
         "planner": "Planer",
-        "snow": "Schneeverlust-Vorhersage",
         "solar": "PV",
         "temperature": "Temperaturvorhersage"
       },
@@ -1476,7 +1468,6 @@
       "co2": "Erfahre, wann Netzstrom in deiner Region sauber ist. Ladepläne werden auf niedrige Emissionen optimiert und CO₂-Einsparungen berechnet.",
       "price": "Dynamischen Tarif konfigurieren, um Ladepläne automatisch zu optimieren und Einsparungen zu berechnen.",
       "setup": "Tarife und Vorhersagen einrichten",
-      "snow": "Zeigt, wie viel des PV-Ertrags voraussichtlich durch Schnee auf den Modulen verloren geht. Verringert die PV-Vorhersage für die Optimierung.",
       "solar": "Erwartete PV-Erzeugung für heute und die nächsten Tage. Wird in Zukunft auch für die automatische Ladeoptimierung verwendet.",
       "temperature": "Zeigt die erwartete Außentemperatur am Standort. Wird für die Vorhersage des Heizbedarfs verwendet."
     },
@@ -1491,10 +1482,6 @@
     },
     "priceZoom": "vergrößern",
     "showLine": "Linie anzeigen",
-    "snow": {
-      "average": "Durchschnitt",
-      "range": "Bereich"
-    },
     "solar": {
       "dayAfterTomorrow": "Übermorgen",
       "partly": "teilweise",
@@ -1512,7 +1499,6 @@
     "type": {
       "co2": "CO₂-Emissionen",
       "price": "Netzpreis",
-      "snow": "Schneeverlust",
       "solar": "PV-Erzeugung",
       "temperature": "Außentemperatur"
     }

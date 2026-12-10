@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-const _TariffTypeName = "pricestaticpricedynamicpriceforecastco2solartemperaturesnowfog"
+const _TariffTypeName = "pricestaticpricedynamicpriceforecastco2solartemperature"
 
-var _TariffTypeIndex = [...]uint8{0, 11, 23, 36, 39, 44, 55, 59, 62}
+var _TariffTypeIndex = [...]uint8{0, 11, 23, 36, 39, 44, 55}
 
-const _TariffTypeLowerName = "pricestaticpricedynamicpriceforecastco2solartemperaturesnowfog"
+const _TariffTypeLowerName = "pricestaticpricedynamicpriceforecastco2solartemperature"
 
 func (i TariffType) String() string {
 	i -= 1
@@ -31,11 +31,9 @@ func _TariffTypeNoOp() {
 	_ = x[TariffTypeCo2-(4)]
 	_ = x[TariffTypeSolar-(5)]
 	_ = x[TariffTypeTemperature-(6)]
-	_ = x[TariffTypeSnow-(7)]
-	_ = x[TariffTypeFog-(8)]
 }
 
-var _TariffTypeValues = []TariffType{TariffTypePriceStatic, TariffTypePriceDynamic, TariffTypePriceForecast, TariffTypeCo2, TariffTypeSolar, TariffTypeTemperature, TariffTypeSnow, TariffTypeFog}
+var _TariffTypeValues = []TariffType{TariffTypePriceStatic, TariffTypePriceDynamic, TariffTypePriceForecast, TariffTypeCo2, TariffTypeSolar, TariffTypeTemperature}
 
 var _TariffTypeNameToValueMap = map[string]TariffType{
 	_TariffTypeName[0:11]:  TariffTypePriceStatic,
@@ -44,8 +42,6 @@ var _TariffTypeNameToValueMap = map[string]TariffType{
 	_TariffTypeName[36:39]: TariffTypeCo2,
 	_TariffTypeName[39:44]: TariffTypeSolar,
 	_TariffTypeName[44:55]: TariffTypeTemperature,
-	_TariffTypeName[55:59]: TariffTypeSnow,
-	_TariffTypeName[59:62]: TariffTypeFog,
 }
 
 var _TariffTypeLowerNameToValueMap = map[string]TariffType{
@@ -55,8 +51,6 @@ var _TariffTypeLowerNameToValueMap = map[string]TariffType{
 	_TariffTypeLowerName[36:39]: TariffTypeCo2,
 	_TariffTypeLowerName[39:44]: TariffTypeSolar,
 	_TariffTypeLowerName[44:55]: TariffTypeTemperature,
-	_TariffTypeLowerName[55:59]: TariffTypeSnow,
-	_TariffTypeLowerName[59:62]: TariffTypeFog,
 }
 
 var _TariffTypeNames = []string{
@@ -66,8 +60,6 @@ var _TariffTypeNames = []string{
 	_TariffTypeName[36:39],
 	_TariffTypeName[39:44],
 	_TariffTypeName[44:55],
-	_TariffTypeName[55:59],
-	_TariffTypeName[59:62],
 }
 
 // TariffTypeString retrieves an enum value from the enum constants string name.

@@ -4496,13 +4496,6 @@
             "items": {
               "$ref": "#/components/schemas/ForecastSlot"
             }
-          },
-          "snow": {
-            "description": "Share of the solar yield lost to snow cover, 0 to 1, per time slot.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ForecastSlot"
-            }
           }
         }
       },
@@ -6091,10 +6084,6 @@
           },
           "tariffTemperature": {
             "description": "Current outside temperature in °C.",
-            "type": "number"
-          },
-          "tariffSnow": {
-            "description": "Current share of the solar yield lost to snow cover, 0 to 1.",
             "type": "number"
           },
           "mqtt": {

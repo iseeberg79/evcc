@@ -76,7 +76,7 @@ const HIDDEN_TAGS = ["icon", "heating", "integratedDevice", "continuous", "deman
 
 const PHASE_TAGS = ["phaseCurrents", "phaseVoltages", "phasePowers"];
 
-const FORECAST_TAGS = ["priceRates", "co2Rates", "solarRates", "temperatureRates", "snowRates"];
+const FORECAST_TAGS = ["priceRates", "co2Rates", "solarRates", "temperatureRates"];
 
 // display order, remaining tags follow in backend order
 const FIRST_TAGS = ["power", "soc", "capacity", "energy", "returnEnergy", "chargeStatus"];
@@ -135,7 +135,6 @@ export default {
 				co2Rates: "co2",
 				solarRates: "solar",
 				temperatureRates: "temperature",
-				snowRates: "snow",
 			};
 
 			// Find which forecast tag is present
@@ -249,8 +248,6 @@ export default {
 				case "heaterTempLimit":
 				case "outdoorTemp":
 					return this.fmtTemperature(value);
-				case "snowLoss":
-					return this.fmtPercentage(value * 100);
 				case "odometer":
 				case "range":
 					return `${this.fmtNumber(distanceValue(value), 0)} ${distanceUnit()}`;
@@ -334,8 +331,6 @@ export default {
 					return this.fmtW(value);
 				case "temperature":
 					return this.fmtTemperature(value);
-				case "snow":
-					return this.fmtPercentage(value * 100);
 				default:
 					return value;
 			}

@@ -309,7 +309,6 @@
       "remoteEnabled": "Enabled",
       "returnEnergy": "Energy (reverse)",
       "singlePhase": "Single phase",
-      "snowLoss": "Snow loss",
       "soc": "Charge",
       "solarForecast": "Solar forecast",
       "switchDevice": "Current control",
@@ -1163,7 +1162,6 @@
         "feedIn": "Add grid export tariff",
         "grid": "Add grid import tariff",
         "planner": "Add planner forecast",
-        "snow": "Add snow loss forecast",
         "solar": "Add solar forecast",
         "temperature": "Add temperature forecast"
       },
@@ -1173,11 +1171,6 @@
         "titleEdit": "Edit Planner Forecast"
       },
       "services": "Services",
-      "snow": {
-        "description": "Expected share of the solar yield lost to snow on the modules. Reduces the solar forecast used for optimization.",
-        "titleAdd": "Add Snow Loss Forecast",
-        "titleEdit": "Edit Snow Loss Forecast"
-      },
       "solar": {
         "description": "Solar production forecast for your solar system. Displayed in the interface and will be used for optimization algorithms in the future.",
         "titleAdd": "Add Solar Forecast",
@@ -1198,7 +1191,6 @@
         "feedIn": "Grid Export Price",
         "grid": "Grid Import Price",
         "planner": "Planner",
-        "snow": "Snow Loss Forecast",
         "solar": "Solar",
         "temperature": "Temperature Forecast"
       },
@@ -1354,7 +1346,6 @@
       "co2": "See when grid energy in your region is clean. Charging plans will optimize for low emissions and calculate CO₂ savings.",
       "price": "Configure your dynamic tariff to automatically optimize charging plans and calculate savings.",
       "setup": "Set up tariffs and forecasts",
-      "snow": "See how much of the solar yield is expected to be lost to snow on the modules. Reduces the solar forecast used for optimization.",
       "solar": "See expected solar production for today and the coming days. Will also be used for automatic charging optimization in the future.",
       "temperature": "See the expected outdoor temperature for your location. Used to predict heating demand."
     },
@@ -1369,10 +1360,6 @@
     },
     "priceZoom": "zoom in",
     "showLine": "show line",
-    "snow": {
-      "average": "Average",
-      "range": "Range"
-    },
     "solar": {
       "dayAfterTomorrow": "Day after tomorrow",
       "partly": "partly",
@@ -1390,7 +1377,6 @@
     "type": {
       "co2": "CO₂ Emissions",
       "price": "Grid Price",
-      "snow": "Snow Loss",
       "solar": "Solar Production",
       "temperature": "Outdoor Temperature"
     }

@@ -139,10 +139,7 @@ func (site *Site) optimizerRequest(battery []types.Measurement) (optimizer.Optim
 			return req, details, err
 		}
 
-		applySnowLoss(solarEnergy, currentRates(site.GetTariff(api.TariffUsageSnow)))
-		scale := site.solarSlotScale()
-		site.logFogShadow(solarEnergy, scale)
-		ft = prorate(scaleAndPruneFunc(solarEnergy, scale, minLen), firstSlotDuration)
+		ft = prorate(scaleAndPrune(solarEnergy, site.effectiveSolarScale(), minLen), firstSlotDuration)
 	}
 
 	// attenuate_* withholds charge for a later peak, which only pays on a day with enough PV:
@@ -903,31 +900,11 @@ func coarsenHorizon(req *optimizer.OptimizationInput, details *requestDetails, a
 	details.Timestamps = lo.Map(starts, func(s, _ int) time.Time { return ts[s] })
 }
 
-// snowLossAt returns the share (0..1) of the solar yield lost to snow at ts, 0 where unknown
-func snowLossAt(loss api.Rates, ts time.Time) float64 {
-	if l, err := loss.At(ts); err == nil {
-		return min(max(l.Value, 0), 1)
-	}
-	return 0
-}
-
-// applySnowLoss reduces the solar energy in place by the snow loss at the slot start.
-// Slots without a loss value are left unchanged.
-func applySnowLoss(solar, loss api.Rates) {
-	for i, r := range solar {
-		solar[i].Value *= 1 - snowLossAt(loss, r.Start)
-	}
-}
-
 func scaleAndPrune(rates api.Rates, scale float64, maxLen int) []float32 {
-	return scaleAndPruneFunc(rates, func(api.Rate) float64 { return scale }, maxLen)
-}
-
-func scaleAndPruneFunc(rates api.Rates, scale func(api.Rate) float64, maxLen int) []float32 {
 	res := make([]float32, 0, maxLen)
 
 	for _, slot := range rates {
-		res = append(res, float32(slot.Value*scale(slot)))
+		res = append(res, float32(slot.Value*scale))
 		if len(res) >= maxLen {
 			break
 		}
