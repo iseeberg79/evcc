@@ -1327,7 +1327,7 @@ func (site *Site) loadpointSitePower(lp updater, res sitePowerResult) float64 {
 	if suggestion != nil && suggestion.Action != actionCharge {
 		charge := max(0, -(res.state.battery.Power + res.state.excessDCPower))
 		unplanned := max(0, -res.state.gridPower-max(0, -suggestion.Grid))
-		return sitePower + max(charge, suggestion.BatteryCharge-unplanned)
+		return sitePower + max(charge, min(suggestion.BatteryCharge, site.batteryAcceptance(charge, unplanned)))
 	}
 
 	// a charge next to planned battery charging gives the battery priority, too: the PV loop
@@ -1345,6 +1345,24 @@ func (site *Site) loadpointSitePower(lp updater, res sitePowerResult) float64 {
 	}
 
 	return sitePower
+}
+
+// batteryAcceptance returns the charge power the battery took when it last exported beyond
+// the plan in the current slot, unlimited before. The vehicle's draw ends that export, so
+// judging by the momentary export would make the vehicle oscillate.
+func (site *Site) batteryAcceptance(charge, unplanned float64) float64 {
+	slot := time.Now().Truncate(tariff.SlotDuration)
+
+	limit := &site.optimizer.batteryLimit
+	if !limit.slot.Equal(slot) {
+		*limit = batteryLimit{slot: slot, power: math.Inf(1)}
+	}
+
+	if unplanned > suggestionThreshold {
+		limit.power = charge
+	}
+
+	return limit.power
 }
 
 // reservedPVPower returns the anticipated surplus claimed by higher-priority PV loadpoints

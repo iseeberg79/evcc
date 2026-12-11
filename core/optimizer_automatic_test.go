@@ -404,9 +404,9 @@ func TestOptimizerStopExport(t *testing.T) {
 		grid   float64 // planned site grid flow
 		expect float64
 	}{
-		{"unplanned export", 0, -1000},
+		{"unplanned export", 0, -1500},
 		{"planned export", -1500, 500},
-		{"partly planned export", -500, -500},
+		{"partly planned export", -500, -1500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lp := NewLoadpoint(util.NewLogger("foo"), nil)
@@ -418,6 +418,29 @@ func TestOptimizerStopExport(t *testing.T) {
 			assert.Equal(t, tc.expect, site.loadpointSitePower(lp, exporting))
 		})
 	}
+}
+
+// TestOptimizerStopBatteryLimit covers a battery taking less than planned: the vehicle starting
+// on the export it leaves must not lose that export again once its own draw ends it
+func TestOptimizerStopBatteryLimit(t *testing.T) {
+	lp := NewLoadpoint(util.NewLogger("foo"), nil)
+	lp.site = &mockSite{automatic: true}
+	lp.vehicle = modelledVehicle(gomock.NewController(t))
+	lp.setSuggestion(&types.Suggestion{Action: actionStop, BatteryCharge: 3000})
+
+	site := &Site{log: util.NewLogger("foo")}
+
+	// battery takes 1000W of planned 3000W, 1500W export: the vehicle may have the export
+	exporting := sitePowerResult{state: siteState{gridPower: -1500, battery: types.BatteryState{Power: -1000}}, power: -2500}
+	assert.Equal(t, -1500.0, site.loadpointSitePower(lp, exporting))
+
+	// vehicle draws the export, battery unchanged: no deficit
+	balanced := sitePowerResult{state: siteState{battery: types.BatteryState{Power: -1000}}, power: -1000}
+	assert.Equal(t, 0.0, site.loadpointSitePower(lp, balanced))
+
+	// a new slot forgets the limit, the battery gets its planned charge again
+	site.optimizer.batteryLimit.slot = site.optimizer.batteryLimit.slot.Add(-tariff.SlotDuration)
+	assert.Equal(t, 2000.0, site.loadpointSitePower(lp, balanced))
 }
 
 // TestOptimizerFlexibility covers a loadpoint the optimizer pins to a setpoint:

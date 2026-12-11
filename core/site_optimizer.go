@@ -308,6 +308,14 @@ type optimizerState struct {
 
 	explainMu sync.Mutex   // serializes explain requests
 	explained explainCache // last explanation, guarded by explainMu
+
+	batteryLimit batteryLimit // battery charge limit seen in the current slot, control loop only
+}
+
+// batteryLimit is the charge power a battery exporting beyond the plan took in a slot
+type batteryLimit struct {
+	slot  time.Time
+	power float64
 }
 
 // optimizerSolve caches a solve so the control cycle can reapply it to a newer slot
