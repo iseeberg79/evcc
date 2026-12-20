@@ -301,8 +301,8 @@ github.com/insomniacslk/tapo v1.2.0 h1:Lg51FF0JI+czehSdbGKR1sRf6K4lLfGAWzhzdiqn6
 github.com/insomniacslk/tapo v1.2.0/go.mod h1:PGkIuiSbrvUfrA4oySwMY/9w4uPBXW+KYgvaTJVy3uE=
 github.com/insomniacslk/xjson v0.0.0-20231023101448-2249e546a131 h1:bVGPuMhjgFtxVdQGfYnFq+EnCqArOAjLNciow/nArwE=
 github.com/insomniacslk/xjson v0.0.0-20231023101448-2249e546a131/go.mod h1:Z4EVr4bVv9LZbbje9xyZEyOLpdCOmCvr5S9BJtrdTfw=
-github.com/iseeberg79/optimizer v0.0.0-20261208195603-0ba023110210 h1:FlAQ4H8OKvdHO1e47GcfZ6tHzmxHcZQYOnBWgk4OssE=
-github.com/iseeberg79/optimizer v0.0.0-20261208195603-0ba023110210/go.mod h1:xpgtmxTi0OUd3PBFwSz6KaA8/CZln9bpiEmN5RBzg1I=
+github.com/iseeberg79/optimizer v0.0.0-20261220121248-8d9426153374 h1:Ep6Jx9/WMEDhyuoLHawdGOzCE8D8VHsA90K9GM6vd/4=
+github.com/iseeberg79/optimizer v0.0.0-20261220121248-8d9426153374/go.mod h1:xpgtmxTi0OUd3PBFwSz6KaA8/CZln9bpiEmN5RBzg1I=
 github.com/itchyny/gojq v0.12.20 h1:mvxzKjEJDfeLlPc/15q5Kf6wLtEW2T399BL8xmOd9EQ=
 github.com/itchyny/gojq v0.12.20/go.mod h1:cgT47OXUC/BWCBh9V4LuuTRSwFIJNR5loUyqlzbIJbw=
 github.com/itchyny/timefmt-go v0.1.9 h1:J4j1qMqZbg5jycwT6zIKfRgZ9aqqMxqanaI6Rr9Ezs8=

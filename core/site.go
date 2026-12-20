@@ -49,7 +49,7 @@ type updater interface {
 	loadpoint.API
 	Update(sitePower, batteryPower float64, consumption, feedin api.Rates, batteryBuffered, batteryStart bool, autarky float64, effectivePrice, effectiveCo2 *float64, dim *dimState)
 	activeSuggestion() *types.Suggestion
-	surplusRegime(*types.Suggestion) bool
+	surplusShare(*types.Suggestion) float64
 }
 
 var _ site.API = (*Site)(nil)
@@ -98,7 +98,10 @@ type Site struct {
 	batteryGridDischarge      bool     // allow battery discharge to grid (experimental)
 
 	// grid settings
-	gridExportLimit float64 // static grid export power limit in W, 0 = disabled
+	gridExportLimit  float64 // static grid export power limit in W, 0 = disabled
+	gridPeakBaseline float64 // grid import peak target floor in W, 0 = disabled
+	gridPeakTarget   float64 // grid import target from the month's peak in W, 0 = none
+	gridPeakLimit    float64 // target capped by the running slot's remaining budget in W, 0 = none
 
 	// forecast settings
 	solarAdjusted bool // adjust solar forecast to real production data
@@ -266,6 +269,7 @@ func (site *Site) Boot(log *util.Logger, loadpoints []*Loadpoint, tariffs *tarif
 	// circuit
 	if c := circuit.Root(); c != nil {
 		site.circuit = c
+		c.SetPeakLimiter(gridPeakLimiter(site.GetGridPeakTarget), gridPeakLimiter(site.getGridPeakLimit))
 	}
 
 	// grid meter
@@ -499,6 +503,11 @@ func (site *Site) restoreSettings() error {
 	}
 	if v, err := settings.Float(keys.GridExportLimit); err == nil {
 		if err := site.SetGridExportLimit(v); err != nil {
+			return err
+		}
+	}
+	if v, err := settings.Float(keys.GridPeakBaseline); err == nil {
+		if err := site.SetGridPeakBaseline(v); err != nil {
 			return err
 		}
 	}
@@ -1152,6 +1161,9 @@ func (site *Site) updateMeters() (siteState, error) {
 }
 
 func optimizerEnabled() bool {
+	if !OptimizerSelfHosted() && !sponsor.IsAuthorized() {
+		return false
+	}
 	exp, _ := settings.Bool(keys.Experimental)
 	opt, _ := settings.Bool(keys.Optimizer)
 	return exp && opt
@@ -1181,7 +1193,7 @@ func OptimizerAutomatic() string {
 
 // Automatic returns true if the optimizer controls the home battery instead of only advising
 func (site *Site) Automatic() bool {
-	return OptimizerAutomatic() != OptimizerAutomaticOff && optimizerEnabled() && sponsor.IsAuthorized()
+	return OptimizerAutomatic() != OptimizerAutomaticOff && optimizerEnabled()
 }
 
 // AutomaticLoadpoints returns true if the optimizer controls the loadpoints as well
@@ -1258,7 +1270,7 @@ func (site *Site) sitePower(state siteState, totalChargePower, flexiblePower flo
 		} else {
 			// if battery is above bufferSoc allow using it for charging
 			batteryBuffered = bufferSoc > 0 && state.battery.Soc > bufferSoc
-			batteryStart = bufferStartSoc > 0 && state.battery.Soc >= bufferStartSoc
+			batteryStart = batteryBuffered && bufferStartSoc > 0 && state.battery.Soc >= bufferStartSoc
 		}
 	}
 
@@ -1333,11 +1345,11 @@ func (site *Site) loadpointSitePower(lp updater, res sitePowerResult) float64 {
 	// a charge next to planned battery charging gives the battery priority, too: the PV loop
 	// would otherwise take the battery's charge power and invert the optimizer's PV split.
 	// A setpoint only rises to surplus that would be exported, never to the battery's charge.
-	if suggestion != nil && (suggestion.Action != actionCharge || suggestion.BatteryCharge > suggestionThreshold || !lp.surplusRegime(suggestion)) && res.state.battery.Power < 0 {
+	if suggestion != nil && (suggestion.Action != actionCharge || suggestion.BatteryCharge > suggestionThreshold || lp.surplusShare(suggestion) == 0) && res.state.battery.Power < 0 {
 		hide := -(res.state.battery.Power + res.state.excessDCPower)
 
 		// only the planned share: a battery charging beyond it would keep the vehicle below its minimum power
-		if lp.surplusRegime(suggestion) {
+		if lp.surplusShare(suggestion) > 0 {
 			hide = min(hide, suggestion.BatteryCharge)
 		}
 
@@ -1417,13 +1429,16 @@ func (site *Site) update(lp updater) {
 	if err != nil {
 		site.log.ERROR.Println(err)
 	} else {
-		if sponsor.IsAuthorized() && optimizerEnabled() {
+		if optimizerEnabled() {
 			site.reapplySuggestions(time.Now())
 		} else {
 			// don't resurrect the pre-disable solve on re-enable
 			site.setLastOptimizerSolve(nil)
 		}
 	}
+
+	// after the meter update, so the grid collector holds this cycle's sample and its completed slot
+	site.updateGridPeak()
 
 	// smart grid charging
 	rate := site.currentRate(consumption)
@@ -1562,6 +1577,7 @@ func (site *Site) prepare() {
 	site.publish(keys.SolarAdjusted, site.solarAdjusted)
 	site.publish(keys.ResidualPower, site.GetResidualPower())
 	site.publish(keys.GridExportLimit, site.GetGridExportLimit())
+	site.publish(keys.GridPeakBaseline, site.GetGridPeakBaseline())
 	site.publish(keys.ProfilePercentile, site.GetProfilePercentile())
 	site.publish(keys.OptimizerRiskProfile, site.GetOptimizerRiskProfile())
 	site.publish(keys.SmartCostAvailable, site.isDynamicTariff(api.TariffUsagePlanner))
@@ -1691,6 +1707,9 @@ func (site *Site) Run(stopC chan struct{}, interval time.Duration) {
 	if site.IsConfigured() {
 		go site.loopLoadpoints(loadpointChan)
 	}
+
+	// limit the first loadpoint update already
+	site.updateGridPeak()
 
 	site.update(<-loadpointChan) // start immediately
 

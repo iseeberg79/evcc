@@ -29,15 +29,17 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 		pvMaxACPowerCtx `mapstructure:",squash"`
 
 		// battery
-		batteryCapacityCtx    `mapstructure:",squash"`
-		batterySocLimitsCtx   `mapstructure:",squash"`
-		batteryPowerLimitsCtx `mapstructure:",squash"`
-		Soc                   *plugin.Config // optional
-		LimitSoc              *plugin.Config // optional
-		BatteryMode           *plugin.Config // optional
-		MaxChargePowerLimit   *plugin.Config // optional
-		PowerSetpoint         *plugin.Config // optional
-		BatteryModes          []string       // optional, modes supported by batteryMode if it cannot report them itself
+		batteryCapacityCtx        `mapstructure:",squash"`
+		batterySocLimitsCtx       `mapstructure:",squash"`
+		batteryPowerLimitsCtx     `mapstructure:",squash"`
+		batteryGridChargePowerCtx `mapstructure:",squash"`
+		Soc                       *plugin.Config // optional
+		LimitSoc                  *plugin.Config // optional
+		BatteryMode               *plugin.Config // optional
+		MaxChargePowerLimit       *plugin.Config // optional
+		PowerSetpoint             *plugin.Config // optional
+		BatteryModes              []string       // optional, modes supported by batteryMode if it cannot report them itself
+		GridChargeExempt          bool           // optional, inverter limits its own grid import
 	}
 
 	if err := util.DecodeOther(other, &cc); err != nil {
@@ -95,10 +97,19 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 			return nil, err
 		}
 
+		gridChargeLimiter, err := cc.batteryGridChargePowerCtx.Decorator(ctx)
+		if err != nil {
+			return nil, err
+		}
+
 		implement.Has(m, implement.Battery(socG))
 		implement.May(m, implement.BatteryCapacity(capacity))
 		implement.May(m, implement.BatterySocLimiter(socLimiter))
 		implement.May(m, implement.BatteryPowerLimiter(powerLimiter))
+		if cc.GridChargeExempt {
+			implement.Has(m, implement.BatteryGridChargeExempt(func() bool { return true }))
+		}
+		implement.May(m, implement.BatteryGridChargeLimiter(gridChargeLimiter))
 
 		if cc.MaxChargePowerLimit != nil {
 			maxChargePowerS, err := cc.MaxChargePowerLimit.FloatSetter(ctx, "maxChargePowerLimit")
