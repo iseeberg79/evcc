@@ -202,6 +202,41 @@ func TestUpdateBatteryChargeValues(t *testing.T) {
 	}
 }
 
+// TestUpdateBatteryChargeValuesGridChargePower guards that the setpoint fallback uses the
+// configured grid charge power for charging only.
+func TestUpdateBatteryChargeValuesGridChargePower(t *testing.T) {
+	var pushed float64
+
+	var bat api.Meter = &struct {
+		api.Meter
+		api.BatteryPowerSetpointController
+		api.BatteryPowerLimiter
+		api.BatteryGridChargeLimiter
+	}{
+		BatteryPowerSetpointController: implement.BatteryPowerSetpointController(func(watt float64) error {
+			pushed = watt
+			return nil
+		}),
+		BatteryPowerLimiter: implement.BatteryPowerLimiter(func() (float64, float64, error) {
+			return 5000, 4000, nil
+		}),
+		BatteryGridChargeLimiter: implement.BatteryGridChargeLimiter(func() (float64, error) {
+			return 2000, nil
+		}),
+	}
+
+	site := &Site{
+		log:           util.NewLogger("foo"),
+		batteryMeters: []config.Device[api.Meter]{config.NewStaticDevice(config.Named{Name: "battery1"}, bat)},
+	}
+
+	site.updateBatteryChargeValues(api.BatteryCharge)
+	assert.Equal(t, 2000.0, pushed)
+
+	site.updateBatteryChargeValues(api.BatteryDischarge)
+	assert.Equal(t, 4000.0, pushed)
+}
+
 // TestUpdateBatteryChargeValuesNotAutomatic guards that advisory suggestions are not pushed
 // into the battery while the optimizer is not automatic.
 func TestUpdateBatteryChargeValuesNotAutomatic(t *testing.T) {
