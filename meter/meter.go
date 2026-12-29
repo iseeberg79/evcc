@@ -20,10 +20,10 @@ func init() {
 // NewConfigurableFromConfig creates a new meter from config
 func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.Meter, error) {
 	var cc struct {
-		measurement.Energy    `mapstructure:",squash"` // energy optional
-		measurement.Phases    `mapstructure:",squash"` // optional
-		measurement.Dimmer    `mapstructure:",squash"` // optional
-		measurement.Curtailer `mapstructure:",squash"` // optional
+		measurement.Energy `mapstructure:",squash"` // energy optional
+		measurement.Phases `mapstructure:",squash"` // optional
+		measurement.Dimmer `mapstructure:",squash"` // optional
+		Curtail, Curtailed any                      // moved to curtailer devices
 
 		// pv
 		pvMaxACPowerCtx `mapstructure:",squash"`
@@ -44,6 +44,10 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 
 	if err := util.DecodeOther(other, &cc); err != nil {
 		return nil, err
+	}
+
+	if cc.Curtail != nil || cc.Curtailed != nil {
+		return nil, errors.New("curtail and curtailed have moved to a curtailer device")
 	}
 
 	// scope a device-local memory store so a site-pushed value (via a capability
@@ -67,11 +71,7 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 	implement.May(m, implement.MeterEnergy(energyG))
 	implement.May(m, implement.MeterReturnEnergy(returnG))
 
-	// dim/curtail
 	if err := cc.Dimmer.Implement(ctx, m); err != nil {
-		return nil, err
-	}
-	if err := cc.Curtailer.Implement(ctx, m); err != nil {
 		return nil, err
 	}
 
