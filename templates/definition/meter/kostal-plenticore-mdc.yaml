@@ -8,9 +8,10 @@ capabilities: ["battery-control"]
 caveats:
   - description:
       de: |
-        Nur ein System kann und darf die Anlage steuern! Wechselrichter und Batterien der MDC-Clients nicht zusätzlich einrichten, die Anlagenwerte enthalten sie bereits.
+        Nur ein System kann und darf die Anlage steuern! Batterien der MDC-Clients nicht zusätzlich einrichten, die Anlagenwerte enthalten sie bereits. Wechselrichter einzeln als PV-Erzeuger einrichten.
       en: |
-        Only a single system may control the plant! Do not add inverters or batteries of MDC clients separately, the plant values already include them.
+        Only a single system may control the plant! Do not add batteries of MDC clients separately, the plant values already include them. Add the inverters individually as PV meters.
+    link: https://github.com/evcc-io/evcc/wiki/Kostal-Plenticore#multi-device-control-mdc
 requirements:
   description:
     de: |
@@ -20,7 +21,7 @@ requirements:
 protocols: [modbus]
 params:
   - name: usage
-    choice: ["pv", "battery"]
+    choice: ["battery"]
   - name: modbus
     choice: ["tcpip"]
     id: 71
@@ -40,24 +41,14 @@ params:
     service: modbus/read?address=1557&type=holding&encoding=float32s&{modbus}
   - name: maxsoc
     service: modbus/read?address=1559&type=holding&encoding=float32s&{modbus}
-  - name: maxchargepower
+  - name: maxchargepower+set
     service: modbus/read?address=1565&type=holding&encoding=float32s&resulttype=int&{modbus}
-  - name: maxdischargepower
+  - name: maxdischargepower+set
     service: modbus/read?address=1567&type=holding&encoding=float32s&resulttype=int&{modbus}
+  - name: gridchargepower+set
   - name: watchdog
     default: 30s
 render: |
-  {{- if eq .usage "pv" }}
-  type: custom
-  power:
-    source: modbus
-    {{- include "modbus" . | indent 2 }}
-    register:
-      address: 1551 # Plant total PV power (sum) [W]
-      type: holding
-      encoding: {{ if (eq .endianness "big") }}float32{{ else }}float32s{{ end }}
-  {{- end }}
-  {{- if eq .usage "battery" }}
   type: custom
   power:
     source: modbus
@@ -96,11 +87,11 @@ render: |
               address: 1571 # Maximum battery DC-discharge power [W]
               type: writemultiple
               encoding: {{ if (eq .endianness "big") }}float32{{ else }}float32s{{ end }}
-      {{- if .maxchargepower }}
+      {{- if include "gridchargepower-setpoint" . }}
       - case: 3 # charge
         set:
           source: const
-          value: -{{ .maxchargepower }} # W
+          value: -{{ include "gridchargepower-setpoint" . }} # W
           set:
             source: modbus
             {{- include "modbus" . | indent 10 }}
@@ -134,4 +125,4 @@ render: |
               encoding: {{ if (eq .endianness "big") }}float32{{ else }}float32s{{ end }}
       {{- end }}
   {{- include "battery-params" . }}
-  {{- end }}
+  gridchargepower: {{ .gridchargepower }} # W
