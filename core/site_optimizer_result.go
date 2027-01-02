@@ -304,7 +304,7 @@ func (site *Site) applyOptimizerResult(solve optimizerSolve, now time.Time) {
 			pvShare = pvSurplus * float64(batRes.ChargingPower[slot]) / slotHours / batteryCharge
 		}
 
-		suggestion := slotSuggestion(detail, batReq, batRes, req.TimeSeries, req.EtaD, slot, f, slotHours, gridImport, gridExport, pvShare, solve.gap)
+		suggestion := slotSuggestion(detail, batReq, batRes, req.TimeSeries, etaD(&batReq), slot, f, slotHours, gridImport, gridExport, pvShare, solve.gap)
 		remainingSurplusWh := remainingForecastToday(req.TimeSeries.Ft, details.Timestamps, slot) - remainingForecastToday(req.TimeSeries.Gt, details.Timestamps, slot)
 		suggestion = downgradeUnworthwhileHoldCharge(suggestion, detail, batRes, slot, remainingSurplusWh)
 
