@@ -122,7 +122,7 @@ type batStock struct {
 
 // batteryEfficiency is the share of the charged energy a discharge gets back, unless metered.
 // Charged energy keeps its full cost and CO2, so a kWh out is dearer than a kWh in.
-var batteryEfficiency = 0.9
+var batteryEfficiency = 0.85
 
 func (b *batStock) charge(s flowSlot, from string, energy, eta float64) {
 	c, p := s.price(from, energy)

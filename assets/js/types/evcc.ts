@@ -1362,7 +1362,7 @@ export interface BatteryMeter extends Meter {
   minSoc?: number;
   /** Maximum soc (charge limit) in % as configured on the device. */
   maxSoc?: number;
-  /** Round trip efficiency (0-1) that battery price and optimizer calculate with: metered, at most 0.9, or the default 0.9. */
+  /** Round trip efficiency (0-1) that battery price and optimizer calculate with: metered, at most 0.85, or the default 0.85. */
   efficiency?: number;
   /** Battery optimizer suggestion. */
   suggestion?: BatterySuggestion;

@@ -485,7 +485,7 @@ components:
           description: Maximum soc (charge limit) in % as configured on the device.
           type: number
         efficiency:
-          description: "Round trip efficiency (0-1) that battery price and optimizer calculate with: metered, at most 0.9, or the default 0.9."
+          description: "Round trip efficiency (0-1) that battery price and optimizer calculate with: metered, at most 0.85, or the default 0.85."
           type: number
         suggestion:
           $ref: "#/components/schemas/BatterySuggestion"

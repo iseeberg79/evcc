@@ -53,10 +53,10 @@ func TestRoundTripEfficiency(t *testing.T) {
 		skip       func(ts time.Time) bool
 		want       float64
 	}{
-		{"fit", 20, 0.95, 0.9, nil, 0.855},
-		{"capacity off, same round trip", 20, 0.855, 1, nil, 0.855},
-		{"daily gap", 20, 0.95, 0.9, func(ts time.Time) bool { return ts.Hour() == 3 && ts.Minute() == 0 }, 0.855},
-		{"too little data", 9, 0.95, 0.9, nil, batteryEfficiency},
+		{"fit", 20, 0.95, 0.85, nil, 0.8075},
+		{"capacity off, same round trip", 20, 0.8075, 1, nil, 0.8075},
+		{"daily gap", 20, 0.95, 0.85, func(ts time.Time) bool { return ts.Hour() == 3 && ts.Minute() == 0 }, 0.8075},
+		{"too little data", 9, 0.95, 0.85, nil, batteryEfficiency},
 		{"above the limit", 20, 1, 1, nil, batteryEfficiency},
 		{"implausible", 20, 0.7, 0.6, nil, batteryEfficiency},
 	} {
@@ -107,12 +107,12 @@ func TestStockEfficiency(t *testing.T) {
 
 	start := time.Date(2026, 5, 1, 0, 0, 0, 0, time.Local)
 	end := start.AddDate(0, 0, 20)
-	persistBattery(t, e, start, 20, 0.95, 0.9, nil)
+	persistBattery(t, e, start, 20, 0.95, 0.85, nil)
 
 	eff, err := newStockEfficiency(start, end.AddDate(0, 0, 1))
 	require.NoError(t, err)
 	assert.InDelta(t, batteryEfficiency, eff.at(start.AddDate(0, 0, 5).Unix()), 1e-9)
-	assert.InDelta(t, 0.855, eff.at(end.Add(time.Hour).Unix()), 0.005)
+	assert.InDelta(t, 0.8075, eff.at(end.Add(time.Hour).Unix()), 0.005)
 }
 
 // the stock ceiling is the soc times the energy delivered per soc percent
